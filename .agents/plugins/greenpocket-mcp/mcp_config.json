@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "local-mcp": {
+      "url": "http://127.0.0.1:9791/mcp"
+    },
+    "dart": {
+      "command": "dart",
+      "args": [
+        "mcp-server"
+      ]
+    }
+  }
+}
