@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/utils/money_formatter.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/screens/login_screen.dart';
 import '../../../cycle_plan/presentation/screens/cycle_setup_screen.dart';
 import '../../../expenses/domain/entities/expense.dart';
 import '../../../expenses/domain/entities/leak_zone.dart';
@@ -19,6 +21,7 @@ import '../../domain/entities/compensation_plan.dart';
 import '../../domain/entities/cycle_summary.dart';
 import '../providers/traffic_engine_provider.dart';
 import '../widgets/compensation_banner.dart';
+import '../widgets/cycle_overview.dart';
 import '../widgets/base_savings_card.dart';
 import '../widgets/cycle_ended_card.dart';
 import '../widgets/hero_status_card.dart';
@@ -104,6 +107,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         backgroundColor: AppColors.inkBorder,
+        // Flotante y por encima de la barra de pestañas.
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         content: Text('Gasto eliminado: ${expense.description}'),
         action: SnackBarAction(
           label: 'Deshacer',
@@ -113,137 +119,271 @@ class _DashboardScreenState extends State<DashboardScreen>
       ));
   }
 
+  int _tab = 0;
+
+  static const _tabs = [
+    NeoPillTab(
+      icon: Icons.wb_sunny_outlined,
+      selectedIcon: Icons.wb_sunny_rounded,
+      label: 'Hoy',
+    ),
+    NeoPillTab(
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long_rounded,
+      label: 'Movimientos',
+    ),
+    NeoPillTab(
+      icon: Icons.donut_large_outlined,
+      selectedIcon: Icons.donut_large_rounded,
+      label: 'Mi ciclo',
+    ),
+  ];
+
+  /// Espacio al final de cada pestaña para que la barra flotante no tape nada.
+  static const _pagePadding = EdgeInsets.fromLTRB(20, 4, 20, 112);
+
   @override
   Widget build(BuildContext context) {
     final ended = context.select<TrafficEngineProvider, bool>((e) => e.cycleEnded);
+    final pages = [
+      _todayTab(ended),
+      _movementsTab(ended),
+      CycleOverview(onStartNew: _openCycleSetup, padding: _pagePadding),
+    ];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('GreenPocket'),
-        actions: [
-          IconButton(
-            tooltip: 'Nuevo ciclo',
-            icon: const Icon(Icons.autorenew_rounded),
-            onPressed: _openCycleSetup,
-          ),
-          const _AccountMenu(),
-        ],
+        actions: const [_AccountMenu()],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        bottom: false,
+        child: Stack(
           children: [
-            Selector<TrafficEngineProvider, CycleSummary?>(
-              selector: (_, e) => e.summary,
-              builder: (_, summary, _) {
-                if (summary == null) return const SizedBox.shrink();
-                return ended
-                    ? CycleEndedCard(summary: summary, onStartNew: _openCycleSetup)
-                    : Selector<ExpensesProvider, Expense?>(
-                        selector: (_, p) => p.lastSaved,
-                        builder: (_, saved, _) => HeroStatusCard(
-                          summary: summary,
-                          lastExpense: saved == null
-                              ? null
-                              : ExpenseRegistered(saved.id, brokeMargin: saved.brokeMargin),
-                        ),
-                      );
-              },
+            // IndexedStack conserva el estado de cada pestaña (Mochi incluido).
+            IndexedStack(
+              index: _tab,
+              children: [
+                for (final (i, page) in pages.indexed)
+                  _TabPage(active: i == _tab, child: page),
+              ],
             ),
-            if (!ended) ...[
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: NeoButton(
-                      label: 'Registrar',
-                      icon: Icons.add_rounded,
-                      onPressed: _openAddExpense,
-                    ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(bottom: 16),
+                child: Center(
+                  child: NeoPillTabBar(
+                    tabs: _tabs,
+                    selectedIndex: _tab,
+                    onSelected: (i) => setState(() => _tab = i),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: NeoButton(
-                      label: '¿Y si compro?',
-                      icon: Icons.science_rounded,
-                      backgroundColor: AppColors.surfaceCard,
-                      onPressed: _openWhatIf,
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text('Tip: agita el teléfono para abrir el simulador',
-                    style: AppTextStyles.label),
-              ),
-            ],
-            Selector<ExpensesProvider, LeakZone?>(
-              selector: (_, p) => p.currentZone,
-              builder: (_, zone, _) => zone == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: LeakZoneBanner(zone: zone),
-                    ),
             ),
-            if (!ended) ...[
-              const SizedBox(height: 16),
-              Selector<TrafficEngineProvider, (double, double)>(
-                selector: (_, e) =>
-                    (e.summary?.baseSavings ?? 0, e.summary?.deficit ?? 0),
-                builder: (_, data, _) =>
-                    BaseSavingsCard(baseSavings: data.$1, deficit: data.$2),
-              ),
-            ],
-            Selector<TrafficEngineProvider,
-                (List<CompensationPlan>, CompensationMode?)>(
-              selector: (_, e) => (e.plans, e.cycle?.mode),
-              builder: (context, data, _) {
-                final (plans, mode) = data;
-                if (plans.isEmpty || mode == null) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: CompensationBanner(
-                    plans: plans,
-                    selected: mode,
-                    onSelect: Provider.of<TrafficEngineProvider>(context, listen: false)
-                        .changeMode,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _todayTab(bool ended) {
+    return ListView(
+      padding: _pagePadding,
+      children: [
+        Selector<TrafficEngineProvider, CycleSummary?>(
+          selector: (_, e) => e.summary,
+          builder: (_, summary, _) {
+            if (summary == null) return const SizedBox.shrink();
+            return ended
+                ? CycleEndedCard(summary: summary, onStartNew: _openCycleSetup)
+                : Selector<ExpensesProvider, Expense?>(
+                    selector: (_, p) => p.lastSaved,
+                    builder: (_, saved, _) => HeroStatusCard(
+                      summary: summary,
+                      lastExpense: saved == null
+                          ? null
+                          : ExpenseRegistered(saved.id, brokeMargin: saved.brokeMargin),
+                    ),
+                  );
+          },
+        ),
+        if (!ended) ...[
+          const SizedBox(height: 16),
+          FadeSlideIn(
+            index: 1,
+            child: Row(
+              children: [
+                Expanded(
+                  child: NeoButton(
+                    label: 'Registrar',
+                    icon: Icons.add_rounded,
+                    onPressed: _openAddExpense,
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: NeoButton(
+                    label: '¿Y si compro?',
+                    icon: Icons.science_rounded,
+                    backgroundColor: AppColors.surfaceCard,
+                    onPressed: _openWhatIf,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
-            Text('Movimientos', style: AppTextStyles.title),
-            const SizedBox(height: 10),
-            Selector<TrafficEngineProvider, List<Expense>>(
-              selector: (_, e) => e.expenses,
-              builder: (context, expenses, _) {
-                if (expenses.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Text(
-                      'Aún no hay gastos en este ciclo. Toca "Registrar" o dicta uno.',
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text('Tip: agita el teléfono para abrir el simulador',
+                style: AppTextStyles.label),
+          ),
+        ],
+        Selector<ExpensesProvider, LeakZone?>(
+          selector: (_, p) => p.currentZone,
+          builder: (_, zone, _) => AnimatedSize(
+            duration: NeoMotion.of(context, NeoMotion.medium),
+            curve: Curves.easeOutCubic,
+            child: zone == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: FadeSlideIn(child: LeakZoneBanner(zone: zone)),
+                  ),
+          ),
+        ),
+        if (!ended) ...[
+          const SizedBox(height: 16),
+          FadeSlideIn(
+            index: 2,
+            child: Selector<TrafficEngineProvider, (double, double)>(
+              selector: (_, e) =>
+                  (e.summary?.baseSavings ?? 0, e.summary?.deficit ?? 0),
+              builder: (_, data, _) =>
+                  BaseSavingsCard(baseSavings: data.$1, deficit: data.$2),
+            ),
+          ),
+        ],
+        Selector<TrafficEngineProvider,
+            (List<CompensationPlan>, CompensationMode?)>(
+          selector: (_, e) => (e.plans, e.cycle?.mode),
+          builder: (context, data, _) {
+            final (plans, mode) = data;
+            if (plans.isEmpty || mode == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: FadeSlideIn(
+                child: CompensationBanner(
+                  plans: plans,
+                  selected: mode,
+                  onSelect: Provider.of<TrafficEngineProvider>(context, listen: false)
+                      .changeMode,
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _movementsTab(bool ended) {
+    return Selector<TrafficEngineProvider, List<Expense>>(
+      selector: (_, e) => e.expenses,
+      builder: (context, expenses, _) {
+        final total = expenses.fold<double>(0, (sum, e) => sum + e.amount);
+        return ListView(
+          padding: _pagePadding,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: Text('Movimientos', style: AppTextStyles.title)),
+                if (expenses.isNotEmpty)
+                  CountUpText(
+                    value: total,
+                    format: MoneyFormatter.format,
+                    style: AppTextStyles.button,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              expenses.isEmpty
+                  ? 'Aún no hay gastos en este ciclo.'
+                  : '${expenses.length} ${expenses.length == 1 ? 'gasto' : 'gastos'} '
+                      'en este ciclo · desliza uno para borrarlo',
+              style: AppTextStyles.label,
+            ),
+            const SizedBox(height: 12),
+            if (expenses.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Column(
+                  children: [
+                    const Icon(Icons.receipt_long_rounded,
+                        size: 48, color: AppColors.textMuted),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Toca "Registrar" o dicta uno.',
                       style: AppTextStyles.label,
                       textAlign: TextAlign.center,
                     ),
-                  );
-                }
-                return Column(
-                  children: [
-                    for (final e in expenses)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: ExpenseTile(
-                          expense: e,
-                          onDelete: () => _deleteExpense(e),
-                        ),
-                      ),
                   ],
-                );
-              },
-            ),
+                ),
+              ),
+            for (final (i, e) in expenses.indexed)
+              Padding(
+                key: ValueKey(e.id),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: FadeSlideIn(
+                  index: i,
+                  child: ExpenseTile(
+                    expense: e,
+                    onDelete: () => _deleteExpense(e),
+                  ),
+                ),
+              ),
+            if (!ended) ...[
+              const SizedBox(height: 4),
+              NeoButton(
+                label: 'Registrar',
+                icon: Icons.add_rounded,
+                onPressed: _openAddExpense,
+              ),
+            ],
           ],
+        );
+      },
+    );
+  }
+}
+
+/// Pestaña del IndexedStack: aparece con un fundido y un leve deslizamiento,
+/// y pausa sus animaciones (Lottie) mientras no se ve.
+class _TabPage extends StatelessWidget {
+  final bool active;
+  final Widget child;
+
+  const _TabPage({required this.active, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = NeoMotion.of(context, NeoMotion.medium);
+    return TickerMode(
+      enabled: active,
+      child: AnimatedOpacity(
+        opacity: active ? 1 : 0,
+        duration: duration,
+        curve: Curves.easeOut,
+        child: AnimatedSlide(
+          offset: active ? Offset.zero : const Offset(0, 0.03),
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: child,
         ),
       ),
     );
@@ -287,17 +427,39 @@ class _AccountMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final email = context.select<AuthProvider, String?>((a) => a.user?.email);
+    final (signedIn, email) = context.select<AuthProvider, (bool, String?)>(
+      (a) => (a.isSignedIn, a.user?.email),
+    );
 
     return PopupMenuButton<void>(
-      tooltip: 'Cuenta',
-      icon: const Icon(Icons.account_circle_rounded),
+      tooltip: signedIn ? 'Cuenta' : 'Respaldar en la nube',
+      // Sin sesión se nota que los datos aún no están respaldados.
+      icon: Icon(signedIn ? Icons.account_circle_rounded : Icons.cloud_off_rounded),
       color: AppColors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: AppColors.inkBorder, width: 2),
       ),
       itemBuilder: (_) => [
+        if (!signedIn) ...[
+          PopupMenuItem<void>(
+            enabled: false,
+            child: Text(
+              'Tus datos solo están en este teléfono.',
+              style: AppTextStyles.label,
+            ),
+          ),
+          PopupMenuItem<void>(
+            onTap: () => Navigator.of(context).push(LoginScreen.route()),
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_upload_rounded, color: AppColors.inkBorder, size: 20),
+                const SizedBox(width: 10),
+                Text('Crear cuenta o iniciar sesión', style: AppTextStyles.body),
+              ],
+            ),
+          ),
+        ] else ...[
         PopupMenuItem<void>(
           enabled: false,
           child: Text(email ?? 'Tu cuenta', style: AppTextStyles.label),
@@ -312,6 +474,7 @@ class _AccountMenu extends StatelessWidget {
             ],
           ),
         ),
+        ],
       ],
     );
   }

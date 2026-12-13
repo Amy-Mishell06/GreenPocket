@@ -56,8 +56,9 @@ class HeroStatusCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              MoneyFormatter.format(summary.availableToday),
+            child: CountUpText(
+              value: summary.availableToday,
+              format: MoneyFormatter.format,
               style: AppTextStyles.heroAmount,
             ),
           ),
