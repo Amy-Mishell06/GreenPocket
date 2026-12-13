@@ -12,6 +12,9 @@ import '../entities/traffic_status.dart';
 ///    - si se gastó MENOS → la diferencia es el Ahorro Base.
 ///    - si se gastó MÁS   → la diferencia es un déficit.
 /// 3. Cuota de hoy = plan diario − recorte del modo de compensación.
+///    El Modo Express salda el déficit en una ventana de 3 días que empieza
+///    el día en que el déficit creció; si la ventana venció sin saldarlo,
+///    lo que quede se reparte como en el Modo Suave.
 /// 4. Semáforo:
 ///    - Verde: se usó menos del 80 % de la cuota.
 ///    - Amarillo: se usó 80–100 %, o se pasó pero el Ahorro Base cubre el exceso.
@@ -19,11 +22,15 @@ import '../entities/traffic_status.dart';
 class EvaluateTrafficStatus {
   const EvaluateTrafficStatus();
 
+  /// [spentByDay]: gasto de cada día anterior a hoy (clave: [BudgetCycle.dateOnly]).
+  /// Solo lo usa el Modo Express para saber cuándo empezó su ventana; si
+  /// viene vacío se asume que la ventana empieza hoy.
   CycleSummary call({
     required BudgetCycle cycle,
     required double spentBeforeToday,
     required double spentToday,
     required DateTime today,
+    Map<DateTime, double> spentByDay = const {},
   }) {
     final planned = cycle.plannedDaily;
     final elapsed = cycle.elapsedDaysBefore(today);
@@ -33,7 +40,7 @@ class EvaluateTrafficStatus {
     final baseSavings = _positive(plannedSoFar - spentBeforeToday);
     final deficit = _positive(spentBeforeToday - plannedSoFar);
 
-    final cut = _todayCut(cycle, deficit, today, daysLeft);
+    final cut = _todayCut(cycle, deficit, today, daysLeft, spentByDay);
     final quota = _positive(planned - cut);
 
     final status = _status(
@@ -63,6 +70,7 @@ class EvaluateTrafficStatus {
     double deficit,
     DateTime today,
     int daysLeft,
+    Map<DateTime, double> spentByDay,
   ) {
     if (deficit <= 0) return 0;
 
@@ -70,15 +78,44 @@ class EvaluateTrafficStatus {
       case CompensationMode.soft:
         return deficit / daysLeft;
       case CompensationMode.express:
-        final days = daysLeft < TrafficThresholds.expressRecoveryDays
-            ? daysLeft
-            : TrafficThresholds.expressRecoveryDays;
-        return deficit / days;
+        final remaining = _expressDaysRemaining(cycle, today, spentByDay);
+        if (remaining <= 0) return deficit / daysLeft; // ventana vencida: suave
+        return deficit / (remaining < daysLeft ? remaining : daysLeft);
       case CompensationMode.weekend:
         final weekendDays = cycle.weekendDaysFrom(today);
         if (weekendDays == 0) return deficit / daysLeft; // sin fin de semana: suave
         return BudgetCycle.isWeekend(today) ? deficit / weekendDays : 0;
     }
+  }
+
+  /// Días que le quedan a la ventana Express, contando hoy.
+  ///
+  /// Recorre los días anteriores calculando el déficit con el que empezó
+  /// cada uno; la ventana arranca el último día en que ese déficit creció.
+  /// Así el recorte se mantiene fijo (déficit / días restantes de la
+  /// ventana) y el déficit queda saldado de verdad en 3 días.
+  int _expressDaysRemaining(
+    BudgetCycle cycle,
+    DateTime today,
+    Map<DateTime, double> spentByDay,
+  ) {
+    const window = TrafficThresholds.expressRecoveryDays;
+    if (spentByDay.isEmpty) return window;
+
+    final elapsed = cycle.elapsedDaysBefore(today);
+    final start = BudgetCycle.dateOnly(cycle.startDate);
+    var spent = 0.0;
+    var previousDeficit = 0.0;
+    var windowStart = elapsed;
+
+    for (var k = 1; k <= elapsed; k++) {
+      final day = DateTime.utc(start.year, start.month, start.day + k - 1);
+      spent += spentByDay[day] ?? 0;
+      final deficit = _positive(spent - cycle.plannedDaily * k);
+      if (deficit > previousDeficit + 0.004) windowStart = k;
+      previousDeficit = deficit;
+    }
+    return window - (elapsed - windowStart);
   }
 
   TrafficStatus _status({
