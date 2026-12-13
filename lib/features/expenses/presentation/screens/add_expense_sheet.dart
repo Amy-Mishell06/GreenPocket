@@ -6,7 +6,9 @@ import '../../../../core/design_system/design_system.dart';
 import '../../../../core/utils/expense_text_parser.dart';
 import '../../../../core/utils/geo_utils.dart';
 import '../../../../core/utils/money_formatter.dart';
+import '../../../traffic_engine/domain/entities/commitment.dart';
 import '../../../traffic_engine/presentation/providers/traffic_engine_provider.dart';
+import '../../../traffic_engine/presentation/widgets/commitment_icon.dart';
 import '../../data/datasources/receipt_ocr_data_source.dart';
 import '../../data/datasources/speech_data_source.dart';
 import '../../domain/entities/expense.dart';
@@ -262,6 +264,25 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 label: 'Descripción (opcional)',
                 hint: 'Almuerzo, bus, copias…',
               ),
+              // Si el gasto parece un compromiso fijo, avisar que ya se apartó.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _descCtrl,
+                builder: (context, value, _) {
+                  final match = context
+                      .read<TrafficEngineProvider>()
+                      .commitmentMatching(value.text);
+                  return AnimatedSize(
+                    duration: NeoMotion.of(context, NeoMotion.medium),
+                    curve: Curves.easeOutCubic,
+                    child: match == null
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: _ReservedNotice(commitment: match),
+                          ),
+                  );
+                },
+              ),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
@@ -311,6 +332,35 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+/// Aviso: este gasto ya está apartado como compromiso fijo del ciclo.
+class _ReservedNotice extends StatelessWidget {
+  final Commitment commitment;
+
+  const _ReservedNotice({required this.commitment});
+
+  @override
+  Widget build(BuildContext context) {
+    return NeoCard(
+      backgroundColor: AppColors.savingsPurple,
+      padding: const EdgeInsets.all(12),
+      borderRadius: 16,
+      shadowOffset: 2,
+      child: Row(
+        children: [
+          CommitmentIcon(iconKey: commitment.iconKey, size: 32),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${commitment.title} ya está apartado en tus compromisos fijos. '
+              'Si lo registras, se contará dos veces.',
+              style: AppTextStyles.body,
+            ),
+          ),
+        ],
       ),
     );
   }
