@@ -8,7 +8,7 @@ lib/
 │   ├── constants/        # Umbrales de semáforo, claves de configuración
 │   ├── database/         # Definición de tablas Drift y DAOs
 │   ├── network/          # Cliente Supabase, monitor de red y SyncWorker
-│   ├── theme/            # AppColors, AppTheme (Glassmorphism Dark)
+│   ├── design_system/    # AppColors, AppTheme y widgets Neo* (Soft Neo-Brutalism)
 │   └── utils/            # RegEx parser, formateadores de moneda y fechas
 ├── features/
 │   ├── traffic_engine/   # Semáforo, motor de compensación, colchón verde y What-if
@@ -27,3 +27,5 @@ lib/
 │   ├── expenses/         # Registro rápido, historial, OCR ML Kit, exportación CSV/PDF
 │   └── cycle_plan/       # Configuración de presupuesto base, gastos fijos y misiones
 └── main.dart
+
+El esquema remoto (Supabase), sus reglas RLS y el contrato de sincronización están en [04_SUPABASE.md](04_SUPABASE.md); las migraciones SQL viven en `supabase/migrations/`.
