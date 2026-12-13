@@ -105,18 +105,23 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       _hint = 'Escuchando… di algo como "Café 2.75".';
     });
 
-    await _speech.listen((text, isFinal) {
-      if (!mounted) return;
-      final parsed = _parser.parse(text);
-      setState(() {
-        _hint = '"$text"';
-        if (parsed.hasAmount) _amountCtrl.text = parsed.amount!.toStringAsFixed(2);
-        _descCtrl.text = parsed.description;
-        _category = parsed.category;
-        _source = ExpenseSource.voice;
-        if (isFinal) _listening = false;
-      });
-    });
+    await _speech.listen(
+      (text, isFinal) {
+        if (!mounted || text.trim().isEmpty) return;
+        final parsed = _parser.parse(text);
+        setState(() {
+          _hint = '"$text"';
+          if (parsed.hasAmount) _amountCtrl.text = parsed.amount!.toStringAsFixed(2);
+          _descCtrl.text = parsed.description;
+          _category = parsed.category;
+          _source = ExpenseSource.voice;
+        });
+      },
+      // Termina por resultado final, silencio o error: el botón vuelve a "Dictar".
+      onDone: () {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
   }
 
   // ------------------------------------------------------------- OCR
@@ -174,7 +179,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _hint = 'No se pudo guardar: $e';
+          _hint = e is StateError ? e.message : 'No se pudo guardar el gasto. Inténtalo de nuevo.';
         });
       }
       return;

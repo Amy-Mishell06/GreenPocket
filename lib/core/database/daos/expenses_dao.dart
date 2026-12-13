@@ -33,6 +33,17 @@ class ExpensesDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Deshace un borrado lógico (botón "Deshacer" del SnackBar).
+  Future<void> restore(String id) {
+    return (update(expenses)..where((e) => e.id.equals(id))).write(
+      ExpensesCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(DateTime.now()),
+        isSynced: const Value(false),
+      ),
+    );
+  }
+
   /// Gastos que rompieron el margen y tienen ubicación (Zonas de Fuga).
   Future<List<ExpenseRow>> getMarginBreakersWithLocation() {
     return (select(expenses)
