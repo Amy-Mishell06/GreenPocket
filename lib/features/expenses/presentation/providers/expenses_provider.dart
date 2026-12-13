@@ -49,6 +49,11 @@ class ExpensesProvider extends ChangeNotifier {
   /// Zona de Fuga donde está el usuario ahora mismo (alerta preventiva).
   LeakZone? get currentZone => _currentZone;
 
+  Expense? _lastSaved;
+
+  /// Último gasto registrado en esta sesión (para que Mochi reaccione:
+  /// atrapa una moneda o se sobresalta si rompió el margen).
+  Expense? get lastSaved => _lastSaved;
 
   void init() {
     _zonesSub ??= _leakZoneRepository.watchZones().listen((z) {
@@ -97,6 +102,8 @@ class ExpensesProvider extends ChangeNotifier {
       brokeMargin: brokeMargin,
     );
     final result = await _addExpense(expense);
+    _lastSaved = expense;
+    notifyListeners();
     return result;
   }
 
