@@ -23,8 +23,8 @@ class AppColors {
   static const Color statusRedBg = Color(0xFFFECACA);
   static const Color statusRedAccent = Color(0xFFEF4444);
 
-  // Colchón Verde / ahorro
-  static const Color cushionPurple = Color(0xFFDDD6FE);
+  // Ahorro Base (rollover visible)
+  static const Color savingsPurple = Color(0xFFDDD6FE);
 }
 
 /// Los 3 estados del semáforo financiero.
