@@ -1,0 +1,179 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../expenses/domain/entities/expense.dart';
+import '../../../expenses/domain/repositories/i_expense_repository.dart';
+import '../../domain/entities/budget_cycle.dart';
+import '../../domain/entities/compensation_mode.dart';
+import '../../domain/entities/compensation_plan.dart';
+import '../../domain/entities/cycle_summary.dart';
+import '../../domain/entities/traffic_status.dart';
+import '../../domain/entities/what_if_result.dart';
+import '../../domain/repositories/i_budget_repository.dart';
+import '../../domain/usecases/calculate_recovery.dart';
+import '../../domain/usecases/evaluate_traffic_status.dart';
+import '../../domain/usecases/simulate_what_if.dart';
+
+/// Motor financiero de la app. Toda la lógica del semáforo pasa por aquí;
+/// los widgets solo leen con `Selector` para no reconstruir de más.
+class TrafficEngineProvider extends ChangeNotifier {
+  final IBudgetRepository _budgetRepository;
+  final IExpenseRepository _expenseRepository;
+  final EvaluateTrafficStatus _evaluate;
+  final CalculateRecovery _recovery;
+  final SimulateWhatIf _simulate;
+  final DateTime Function() _clock;
+  final Uuid _uuid;
+
+  TrafficEngineProvider({
+    required IBudgetRepository budgetRepository,
+    required IExpenseRepository expenseRepository,
+    EvaluateTrafficStatus evaluate = const EvaluateTrafficStatus(),
+    CalculateRecovery recovery = const CalculateRecovery(),
+    SimulateWhatIf simulate = const SimulateWhatIf(),
+    DateTime Function()? clock,
+    Uuid uuid = const Uuid(),
+  })  : _budgetRepository = budgetRepository,
+        _expenseRepository = expenseRepository,
+        _evaluate = evaluate,
+        _recovery = recovery,
+        _simulate = simulate,
+        _clock = clock ?? DateTime.now,
+        _uuid = uuid;
+
+  StreamSubscription<BudgetCycle?>? _cycleSub;
+  StreamSubscription<List<Expense>>? _expensesSub;
+
+  bool _isLoading = true;
+  BudgetCycle? _cycle;
+  List<Expense> _expenses = const [];
+  CycleSummary? _summary;
+  List<CompensationPlan> _plans = const [];
+
+  bool get isLoading => _isLoading;
+  bool get hasCycle => _cycle != null;
+  BudgetCycle? get cycle => _cycle;
+  List<Expense> get expenses => _expenses;
+  CycleSummary? get summary => _summary;
+  TrafficStatus get status => _summary?.status ?? TrafficStatus.green;
+
+  /// Planes para recuperar lo gastado de más (vacío si todo va bien).
+  List<CompensationPlan> get plans => _plans;
+
+  void init() {
+    _cycleSub ??= _budgetRepository.watchActiveCycle().listen(_onCycle);
+  }
+
+  void _onCycle(BudgetCycle? cycle) {
+    final cycleChanged = cycle?.id != _cycle?.id;
+    _cycle = cycle;
+    _isLoading = false;
+
+    if (cycleChanged) {
+      _expensesSub?.cancel();
+      _expensesSub = null;
+      _expenses = const [];
+      if (cycle != null) {
+        _expensesSub =
+            _expenseRepository.watchExpenses(cycle.id).listen((list) {
+          _expenses = list;
+          _recompute();
+        });
+      }
+    }
+    _recompute();
+  }
+
+  /// Quita un gasto de la lista al instante (antes de que Drift confirme el
+  /// borrado) para que la animación de deslizar no deje el widget colgado.
+  void removeExpenseLocally(String id) {
+    _expenses = _expenses.where((e) => e.id != id).toList();
+    _recompute();
+  }
+
+  /// Vuelve a calcular el día (por ejemplo, al volver a la app tras medianoche).
+  void refreshDay() => _recompute();
+
+  void _recompute() {
+    final cycle = _cycle;
+    if (cycle == null) {
+      _summary = null;
+      _plans = const [];
+      notifyListeners();
+      return;
+    }
+
+    final today = _clock();
+    final (before, todaySpent) = _splitSpending(today);
+    _summary = _evaluate(
+      cycle: cycle,
+      spentBeforeToday: before,
+      spentToday: todaySpent,
+      today: today,
+    );
+    _plans = _recovery(cycle: cycle, summary: _summary!, today: today);
+    notifyListeners();
+  }
+
+  /// (gastado antes de hoy, gastado hoy)
+  (double, double) _splitSpending(DateTime today) {
+    var before = 0.0;
+    var todaySpent = 0.0;
+    for (final e in _expenses) {
+      final d = e.spentAt;
+      final isToday =
+          d.year == today.year && d.month == today.month && d.day == today.day;
+      if (isToday) {
+        todaySpent += e.amount;
+      } else if (d.isBefore(today)) {
+        before += e.amount;
+      }
+    }
+    return (before, todaySpent);
+  }
+
+  /// Simula un gasto hipotético sin guardarlo (What-if).
+  WhatIfResult? simulate(double amount) {
+    final cycle = _cycle;
+    if (cycle == null) return null;
+    final today = _clock();
+    final (before, todaySpent) = _splitSpending(today);
+    return _simulate(
+      cycle: cycle,
+      spentBeforeToday: before,
+      spentToday: todaySpent,
+      amount: amount,
+      today: today,
+    );
+  }
+
+  Future<void> startCycle({
+    required double budget,
+    required DateTime start,
+    required DateTime end,
+    required CompensationMode mode,
+  }) {
+    return _budgetRepository.startCycle(BudgetCycle(
+      id: _uuid.v4(),
+      budget: budget,
+      startDate: start,
+      endDate: end,
+      mode: mode,
+    ));
+  }
+
+  Future<void> changeMode(CompensationMode mode) async {
+    final cycle = _cycle;
+    if (cycle == null || cycle.mode == mode) return;
+    await _budgetRepository.changeCompensationMode(cycle.id, mode);
+  }
+
+  @override
+  void dispose() {
+    _cycleSub?.cancel();
+    _expensesSub?.cancel();
+    super.dispose();
+  }
+}
