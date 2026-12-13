@@ -66,5 +66,17 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+		<key>NSCameraUsageDescription</key>
+	<string>GreenPocket usa la cámara para leer el total de tus recibos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>GreenPocket puede leer recibos desde tus fotos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>GreenPocket usa el micrófono para registrar gastos por voz.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>GreenPocket convierte tu voz en texto para registrar gastos rápido.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>GreenPocket guarda dónde gastas para avisarte de tus Zonas de Fuga.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>GreenPocket detecta cuando agitas el teléfono para abrir el simulador.</string>
 </dict>
 </plist>
