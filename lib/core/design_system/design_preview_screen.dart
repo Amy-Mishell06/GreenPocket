@@ -47,9 +47,9 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Tarjeta del Colchón Verde
+            // Tarjeta del Ahorro Base 
             NeoCard(
-              backgroundColor: AppColors.cushionPurple,
+              backgroundColor: AppColors.savingsPurple,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
