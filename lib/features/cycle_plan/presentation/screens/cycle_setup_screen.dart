@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/utils/money_formatter.dart';
+import '../../../traffic_engine/domain/entities/budget_cycle.dart';
 import '../../../traffic_engine/domain/entities/compensation_mode.dart';
 import '../../../traffic_engine/presentation/providers/traffic_engine_provider.dart';
 
@@ -51,7 +52,9 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
   DateTime _endFor(_Period p) =>
       DateTime(_start.year, _start.month, _start.day + p.days - 1);
 
-  int get _days => _end.difference(_start).inDays + 1;
+  // En UTC para que un cambio de horario no reste un día.
+  int get _days =>
+      BudgetCycle.dateOnly(_end).difference(BudgetCycle.dateOnly(_start)).inDays + 1;
 
   double? get _budget =>
       double.tryParse(_budgetCtrl.text.trim().replaceAll(',', '.'));
@@ -78,21 +81,69 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
       setState(() => _error = 'Escribe un presupuesto mayor a 0.');
       return;
     }
+    final engine = context.read<TrafficEngineProvider>();
+    // Reemplazar un ciclo que sigue en curso cierra el actual: se confirma.
+    if (engine.hasCycle && !engine.cycleEnded && !await _confirmReplace()) {
+      return;
+    }
+    if (!mounted) return;
+
     setState(() {
       _saving = true;
       _error = null;
     });
 
     final navigator = Navigator.of(context);
-    await context.read<TrafficEngineProvider>().startCycle(
-          budget: budget,
-          start: _start,
-          end: _end,
-          mode: _mode,
-        );
+    try {
+      await engine.startCycle(
+        budget: budget,
+        start: _start,
+        end: _end,
+        mode: _mode,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'No se pudo guardar el ciclo. Inténtalo de nuevo.';
+        });
+      }
+      return;
+    }
     // La primera vez la app cambia sola al Dashboard; si se abrió desde
     // el Dashboard (nuevo ciclo), se cierra esta pantalla.
     if (navigator.canPop()) navigator.pop();
+  }
+
+  Future<bool> _confirmReplace() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.backgroundCanvas,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.inkBorder, width: 2),
+        ),
+        title: Text('¿Cerrar el ciclo actual?', style: AppTextStyles.title),
+        content: Text(
+          'Tu ciclo actual todavía no termina. Si empiezas uno nuevo, '
+          'el semáforo se reinicia y los gastos registrados se quedan en el ciclo anterior.',
+          style: AppTextStyles.body,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Cancelar', style: AppTextStyles.button),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Empezar nuevo',
+                style: AppTextStyles.button.copyWith(color: AppColors.statusRedAccent)),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   @override
