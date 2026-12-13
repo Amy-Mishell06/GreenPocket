@@ -14,8 +14,9 @@ Espejo de [`lib/core/database/tables.dart`](../lib/core/database/tables.dart) en
 
 | Tabla | Columnas clave | Reglas (CHECK) |
 |---|---|---|
-| `budget_cycles` | `id uuid`, `user_id`, `budget_cents bigint`, `start_date date`, `end_date date`, `compensation_mode`, `is_active` | `budget_cents > 0` · `end_date >= start_date` · ciclo ≤ 367 días · modo ∈ `soft/express/weekend` |
+| `budget_cycles` | `id uuid`, `user_id`, `budget_cents bigint`, `start_date date`, `end_date date`, `compensation_mode`, `profile`, `reserved_cents`, `is_active` | `budget_cents > 0` · `end_date >= start_date` · ciclo ≤ 367 días · modo ∈ `soft/express/weekend` · perfil ∈ `student/professional/freelance` o null |
 | `expenses` | `id uuid`, `user_id`, `cycle_id`, `amount_cents bigint`, `category`, `description`, `source`, `spent_at timestamptz`, `latitude`, `longitude`, `broke_margin` | `amount_cents > 0` · categoría ∈ `ExpenseCategory` · fuente ∈ `manual/voice/ocr` · descripción ≤ 200 · lat/long en rango y ambas o ninguna |
+| `cycle_commitments` | `id uuid`, `user_id`, `cycle_id`, `title`, `amount_cents bigint`, `is_daily`, `icon_key` | `amount_cents > 0` · título 1–60 · FK `(cycle_id, user_id)` al ciclo del mismo usuario |
 | `leak_zones` | `id uuid`, `user_id`, `latitude`, `longitude`, `radius_meters`, `hit_count`, `last_hit_at` | radio entre 0 y 5000 m · `hit_count >= 0` |
 
 Todas tienen `created_at`, `updated_at` y `deleted_at` (`timestamptz`).
@@ -51,7 +52,7 @@ Por eso el cliente **siempre** debe actualizar `updated_at` al modificar una fil
 
 **Subida (push)**, en este orden por las llaves foráneas:
 
-1. `budget_cycles` → 2. `expenses` → 3. `leak_zones`
+1. `budget_cycles` → 2. `cycle_commitments` → 3. `expenses` → 4. `leak_zones`
 
 ```dart
 await supabase.from('budget_cycles').upsert(rows, onConflict: 'id');
@@ -75,7 +76,11 @@ guarda con `is_synced = true`.
 ## 5. Autenticación
 
 Feature [`lib/features/auth/`](../lib/features/auth/): correo + contraseña y Google.
-La sesión se guarda en el teléfono, así que tras el primer login la app abre sin internet.
+
+**Login diferido (ADR-005):** la cuenta es opcional. La app abre directo y funciona sin
+sesión; el login se ofrece desde el menú de cuenta del Dashboard (ícono de nube tachada)
+para respaldar los datos. La sesión se guarda en el teléfono, así que tras el primer
+login la app sigue abriendo sin internet.
 
 | Pieza | Valor |
 |---|---|

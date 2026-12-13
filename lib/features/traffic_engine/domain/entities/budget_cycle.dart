@@ -1,4 +1,5 @@
 import 'compensation_mode.dart';
+import 'user_profile.dart';
 
 /// Ciclo de presupuesto. Las fechas se tratan como días completos.
 class BudgetCycle {
@@ -8,12 +9,21 @@ class BudgetCycle {
   final DateTime endDate;
   final CompensationMode mode;
 
+  /// Perfil elegido al crear el ciclo (null en ciclos anteriores a los perfiles).
+  final UserProfile? profile;
+
+  /// Dinero apartado al inicio para compromisos fijos (suscripciones, pasaje…).
+  /// No se registra como gasto: ya está descontado de lo que se puede gastar.
+  final double reserved;
+
   const BudgetCycle({
     required this.id,
     required this.budget,
     required this.startDate,
     required this.endDate,
     this.mode = CompensationMode.soft,
+    this.profile,
+    this.reserved = 0,
   });
 
   BudgetCycle copyWith({CompensationMode? mode}) => BudgetCycle(
@@ -22,13 +32,19 @@ class BudgetCycle {
         startDate: startDate,
         endDate: endDate,
         mode: mode ?? this.mode,
+        profile: profile,
+        reserved: reserved,
       );
 
   /// Días totales del ciclo (inicio y fin incluidos).
   int get totalDays => _daysBetween(startDate, endDate) + 1;
 
-  /// Presupuesto planificado por día si se gastara parejo.
-  double get plannedDaily => budget / totalDays;
+  /// Lo que se puede gastar en el ciclo: presupuesto menos lo apartado.
+  double get spendable => budget - reserved > 0 ? budget - reserved : 0;
+
+  /// Presupuesto planificado por día si se gastara parejo (docs/05_PERFILES.md):
+  /// (presupuesto − compromisos) / días del ciclo.
+  double get plannedDaily => spendable / totalDays;
 
   /// Días completos que ya pasaron antes de [today] (0 el primer día).
   int elapsedDaysBefore(DateTime today) =>

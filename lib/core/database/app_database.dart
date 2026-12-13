@@ -13,7 +13,7 @@ part 'app_database.g.dart';
 /// El archivo `app_database.g.dart` se genera con:
 ///   dart run build_runner build --delete-conflicting-outputs
 @DriftDatabase(
-  tables: [BudgetCycles, Expenses, LeakZones],
+  tables: [BudgetCycles, Expenses, LeakZones, CycleCommitments],
   daos: [CyclesDao, ExpensesDao, LeakZonesDao],
 )
 class AppDatabase extends _$AppDatabase {
@@ -22,11 +22,20 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'greenpocket'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          // v2: perfil del usuario en cada ciclo.
+          if (from < 2) await m.addColumn(budgetCycles, budgetCycles.profile);
+          // v3: compromisos fijos apartados al iniciar el ciclo.
+          if (from < 3) {
+            await m.addColumn(budgetCycles, budgetCycles.reservedCents);
+            await m.createTable(cycleCommitments);
+          }
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },

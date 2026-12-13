@@ -113,6 +113,29 @@ class $BudgetCyclesTable extends BudgetCycles
     requiredDuringInsert: false,
     defaultValue: const Constant('soft'),
   );
+  static const VerificationMeta _profileMeta = const VerificationMeta(
+    'profile',
+  );
+  @override
+  late final GeneratedColumn<String> profile = GeneratedColumn<String>(
+    'profile',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reservedCentsMeta = const VerificationMeta(
+    'reservedCents',
+  );
+  @override
+  late final GeneratedColumn<int> reservedCents = GeneratedColumn<int>(
+    'reserved_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _isActiveMeta = const VerificationMeta(
     'isActive',
   );
@@ -139,6 +162,8 @@ class $BudgetCyclesTable extends BudgetCycles
     startDate,
     endDate,
     compensationMode,
+    profile,
+    reservedCents,
     isActive,
   ];
   @override
@@ -218,6 +243,21 @@ class $BudgetCyclesTable extends BudgetCycles
         ),
       );
     }
+    if (data.containsKey('profile')) {
+      context.handle(
+        _profileMeta,
+        profile.isAcceptableOrUnknown(data['profile']!, _profileMeta),
+      );
+    }
+    if (data.containsKey('reserved_cents')) {
+      context.handle(
+        _reservedCentsMeta,
+        reservedCents.isAcceptableOrUnknown(
+          data['reserved_cents']!,
+          _reservedCentsMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_active')) {
       context.handle(
         _isActiveMeta,
@@ -269,6 +309,14 @@ class $BudgetCyclesTable extends BudgetCycles
         DriftSqlType.string,
         data['${effectivePrefix}compensation_mode'],
       )!,
+      profile: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile'],
+      ),
+      reservedCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reserved_cents'],
+      )!,
       isActive: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
@@ -298,6 +346,14 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
 
   /// soft | express | weekend (ver CompensationMode).
   final String compensationMode;
+
+  /// student | professional | freelance (ver UserProfile). Null en ciclos
+  /// creados antes de la versión 2 del esquema.
+  final String? profile;
+
+  /// Total apartado para compromisos fijos, en centavos (v3). Se calcula al
+  /// crear el ciclo a partir de [CycleCommitments].
+  final int reservedCents;
   final bool isActive;
   const CycleRow({
     required this.createdAt,
@@ -309,6 +365,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     required this.startDate,
     required this.endDate,
     required this.compensationMode,
+    this.profile,
+    required this.reservedCents,
     required this.isActive,
   });
   @override
@@ -325,6 +383,10 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     map['start_date'] = Variable<DateTime>(startDate);
     map['end_date'] = Variable<DateTime>(endDate);
     map['compensation_mode'] = Variable<String>(compensationMode);
+    if (!nullToAbsent || profile != null) {
+      map['profile'] = Variable<String>(profile);
+    }
+    map['reserved_cents'] = Variable<int>(reservedCents);
     map['is_active'] = Variable<bool>(isActive);
     return map;
   }
@@ -342,6 +404,10 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       startDate: Value(startDate),
       endDate: Value(endDate),
       compensationMode: Value(compensationMode),
+      profile: profile == null && nullToAbsent
+          ? const Value.absent()
+          : Value(profile),
+      reservedCents: Value(reservedCents),
       isActive: Value(isActive),
     );
   }
@@ -361,6 +427,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       startDate: serializer.fromJson<DateTime>(json['startDate']),
       endDate: serializer.fromJson<DateTime>(json['endDate']),
       compensationMode: serializer.fromJson<String>(json['compensationMode']),
+      profile: serializer.fromJson<String?>(json['profile']),
+      reservedCents: serializer.fromJson<int>(json['reservedCents']),
       isActive: serializer.fromJson<bool>(json['isActive']),
     );
   }
@@ -377,6 +445,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       'startDate': serializer.toJson<DateTime>(startDate),
       'endDate': serializer.toJson<DateTime>(endDate),
       'compensationMode': serializer.toJson<String>(compensationMode),
+      'profile': serializer.toJson<String?>(profile),
+      'reservedCents': serializer.toJson<int>(reservedCents),
       'isActive': serializer.toJson<bool>(isActive),
     };
   }
@@ -391,6 +461,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     DateTime? startDate,
     DateTime? endDate,
     String? compensationMode,
+    Value<String?> profile = const Value.absent(),
+    int? reservedCents,
     bool? isActive,
   }) => CycleRow(
     createdAt: createdAt ?? this.createdAt,
@@ -402,6 +474,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     startDate: startDate ?? this.startDate,
     endDate: endDate ?? this.endDate,
     compensationMode: compensationMode ?? this.compensationMode,
+    profile: profile.present ? profile.value : this.profile,
+    reservedCents: reservedCents ?? this.reservedCents,
     isActive: isActive ?? this.isActive,
   );
   CycleRow copyWithCompanion(BudgetCyclesCompanion data) {
@@ -419,6 +493,10 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       compensationMode: data.compensationMode.present
           ? data.compensationMode.value
           : this.compensationMode,
+      profile: data.profile.present ? data.profile.value : this.profile,
+      reservedCents: data.reservedCents.present
+          ? data.reservedCents.value
+          : this.reservedCents,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
     );
   }
@@ -435,6 +513,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('compensationMode: $compensationMode, ')
+          ..write('profile: $profile, ')
+          ..write('reservedCents: $reservedCents, ')
           ..write('isActive: $isActive')
           ..write(')'))
         .toString();
@@ -451,6 +531,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     startDate,
     endDate,
     compensationMode,
+    profile,
+    reservedCents,
     isActive,
   );
   @override
@@ -466,6 +548,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           other.startDate == this.startDate &&
           other.endDate == this.endDate &&
           other.compensationMode == this.compensationMode &&
+          other.profile == this.profile &&
+          other.reservedCents == this.reservedCents &&
           other.isActive == this.isActive);
 }
 
@@ -479,6 +563,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
   final Value<DateTime> startDate;
   final Value<DateTime> endDate;
   final Value<String> compensationMode;
+  final Value<String?> profile;
+  final Value<int> reservedCents;
   final Value<bool> isActive;
   final Value<int> rowid;
   const BudgetCyclesCompanion({
@@ -491,6 +577,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
     this.compensationMode = const Value.absent(),
+    this.profile = const Value.absent(),
+    this.reservedCents = const Value.absent(),
     this.isActive = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -504,6 +592,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     required DateTime startDate,
     required DateTime endDate,
     this.compensationMode = const Value.absent(),
+    this.profile = const Value.absent(),
+    this.reservedCents = const Value.absent(),
     this.isActive = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -520,6 +610,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Expression<DateTime>? startDate,
     Expression<DateTime>? endDate,
     Expression<String>? compensationMode,
+    Expression<String>? profile,
+    Expression<int>? reservedCents,
     Expression<bool>? isActive,
     Expression<int>? rowid,
   }) {
@@ -533,6 +625,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
       if (compensationMode != null) 'compensation_mode': compensationMode,
+      if (profile != null) 'profile': profile,
+      if (reservedCents != null) 'reserved_cents': reservedCents,
       if (isActive != null) 'is_active': isActive,
       if (rowid != null) 'rowid': rowid,
     });
@@ -548,6 +642,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Value<DateTime>? startDate,
     Value<DateTime>? endDate,
     Value<String>? compensationMode,
+    Value<String?>? profile,
+    Value<int>? reservedCents,
     Value<bool>? isActive,
     Value<int>? rowid,
   }) {
@@ -561,6 +657,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       compensationMode: compensationMode ?? this.compensationMode,
+      profile: profile ?? this.profile,
+      reservedCents: reservedCents ?? this.reservedCents,
       isActive: isActive ?? this.isActive,
       rowid: rowid ?? this.rowid,
     );
@@ -596,6 +694,12 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     if (compensationMode.present) {
       map['compensation_mode'] = Variable<String>(compensationMode.value);
     }
+    if (profile.present) {
+      map['profile'] = Variable<String>(profile.value);
+    }
+    if (reservedCents.present) {
+      map['reserved_cents'] = Variable<int>(reservedCents.value);
+    }
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
@@ -617,6 +721,8 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('compensationMode: $compensationMode, ')
+          ..write('profile: $profile, ')
+          ..write('reservedCents: $reservedCents, ')
           ..write('isActive: $isActive, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2054,12 +2160,633 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
   }
 }
 
+class $CycleCommitmentsTable extends CycleCommitments
+    with TableInfo<$CycleCommitmentsTable, CommitmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CycleCommitmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cycleIdMeta = const VerificationMeta(
+    'cycleId',
+  );
+  @override
+  late final GeneratedColumn<String> cycleId = GeneratedColumn<String>(
+    'cycle_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES budget_cycles (id)',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountCentsMeta = const VerificationMeta(
+    'amountCents',
+  );
+  @override
+  late final GeneratedColumn<int> amountCents = GeneratedColumn<int>(
+    'amount_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isDailyMeta = const VerificationMeta(
+    'isDaily',
+  );
+  @override
+  late final GeneratedColumn<bool> isDaily = GeneratedColumn<bool>(
+    'is_daily',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_daily" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _iconKeyMeta = const VerificationMeta(
+    'iconKey',
+  );
+  @override
+  late final GeneratedColumn<String> iconKey = GeneratedColumn<String>(
+    'icon_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+    id,
+    cycleId,
+    title,
+    amountCents,
+    isDaily,
+    iconKey,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cycle_commitments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CommitmentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('cycle_id')) {
+      context.handle(
+        _cycleIdMeta,
+        cycleId.isAcceptableOrUnknown(data['cycle_id']!, _cycleIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cycleIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('amount_cents')) {
+      context.handle(
+        _amountCentsMeta,
+        amountCents.isAcceptableOrUnknown(
+          data['amount_cents']!,
+          _amountCentsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountCentsMeta);
+    }
+    if (data.containsKey('is_daily')) {
+      context.handle(
+        _isDailyMeta,
+        isDaily.isAcceptableOrUnknown(data['is_daily']!, _isDailyMeta),
+      );
+    }
+    if (data.containsKey('icon_key')) {
+      context.handle(
+        _iconKeyMeta,
+        iconKey.isAcceptableOrUnknown(data['icon_key']!, _iconKeyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CommitmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CommitmentRow(
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      cycleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cycle_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      amountCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_cents'],
+      )!,
+      isDaily: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_daily'],
+      )!,
+      iconKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_key'],
+      ),
+    );
+  }
+
+  @override
+  $CycleCommitmentsTable createAlias(String alias) {
+    return $CycleCommitmentsTable(attachedDatabase, alias);
+  }
+}
+
+class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final bool isSynced;
+  final String id;
+  final String cycleId;
+  final String title;
+
+  /// Monto del ciclo, o por día si [isDaily], en centavos.
+  final int amountCents;
+  final bool isDaily;
+
+  /// Ícono del catálogo (spotify, netflix, bus…); null = genérico.
+  final String? iconKey;
+  const CommitmentRow({
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.isSynced,
+    required this.id,
+    required this.cycleId,
+    required this.title,
+    required this.amountCents,
+    required this.isDaily,
+    this.iconKey,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['is_synced'] = Variable<bool>(isSynced);
+    map['id'] = Variable<String>(id);
+    map['cycle_id'] = Variable<String>(cycleId);
+    map['title'] = Variable<String>(title);
+    map['amount_cents'] = Variable<int>(amountCents);
+    map['is_daily'] = Variable<bool>(isDaily);
+    if (!nullToAbsent || iconKey != null) {
+      map['icon_key'] = Variable<String>(iconKey);
+    }
+    return map;
+  }
+
+  CycleCommitmentsCompanion toCompanion(bool nullToAbsent) {
+    return CycleCommitmentsCompanion(
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      isSynced: Value(isSynced),
+      id: Value(id),
+      cycleId: Value(cycleId),
+      title: Value(title),
+      amountCents: Value(amountCents),
+      isDaily: Value(isDaily),
+      iconKey: iconKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(iconKey),
+    );
+  }
+
+  factory CommitmentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CommitmentRow(
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+      id: serializer.fromJson<String>(json['id']),
+      cycleId: serializer.fromJson<String>(json['cycleId']),
+      title: serializer.fromJson<String>(json['title']),
+      amountCents: serializer.fromJson<int>(json['amountCents']),
+      isDaily: serializer.fromJson<bool>(json['isDaily']),
+      iconKey: serializer.fromJson<String?>(json['iconKey']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'isSynced': serializer.toJson<bool>(isSynced),
+      'id': serializer.toJson<String>(id),
+      'cycleId': serializer.toJson<String>(cycleId),
+      'title': serializer.toJson<String>(title),
+      'amountCents': serializer.toJson<int>(amountCents),
+      'isDaily': serializer.toJson<bool>(isDaily),
+      'iconKey': serializer.toJson<String?>(iconKey),
+    };
+  }
+
+  CommitmentRow copyWith({
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    bool? isSynced,
+    String? id,
+    String? cycleId,
+    String? title,
+    int? amountCents,
+    bool? isDaily,
+    Value<String?> iconKey = const Value.absent(),
+  }) => CommitmentRow(
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    isSynced: isSynced ?? this.isSynced,
+    id: id ?? this.id,
+    cycleId: cycleId ?? this.cycleId,
+    title: title ?? this.title,
+    amountCents: amountCents ?? this.amountCents,
+    isDaily: isDaily ?? this.isDaily,
+    iconKey: iconKey.present ? iconKey.value : this.iconKey,
+  );
+  CommitmentRow copyWithCompanion(CycleCommitmentsCompanion data) {
+    return CommitmentRow(
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+      id: data.id.present ? data.id.value : this.id,
+      cycleId: data.cycleId.present ? data.cycleId.value : this.cycleId,
+      title: data.title.present ? data.title.value : this.title,
+      amountCents: data.amountCents.present
+          ? data.amountCents.value
+          : this.amountCents,
+      isDaily: data.isDaily.present ? data.isDaily.value : this.isDaily,
+      iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CommitmentRow(')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('id: $id, ')
+          ..write('cycleId: $cycleId, ')
+          ..write('title: $title, ')
+          ..write('amountCents: $amountCents, ')
+          ..write('isDaily: $isDaily, ')
+          ..write('iconKey: $iconKey')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+    id,
+    cycleId,
+    title,
+    amountCents,
+    isDaily,
+    iconKey,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CommitmentRow &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.isSynced == this.isSynced &&
+          other.id == this.id &&
+          other.cycleId == this.cycleId &&
+          other.title == this.title &&
+          other.amountCents == this.amountCents &&
+          other.isDaily == this.isDaily &&
+          other.iconKey == this.iconKey);
+}
+
+class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<bool> isSynced;
+  final Value<String> id;
+  final Value<String> cycleId;
+  final Value<String> title;
+  final Value<int> amountCents;
+  final Value<bool> isDaily;
+  final Value<String?> iconKey;
+  final Value<int> rowid;
+  const CycleCommitmentsCompanion({
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.id = const Value.absent(),
+    this.cycleId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.amountCents = const Value.absent(),
+    this.isDaily = const Value.absent(),
+    this.iconKey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CycleCommitmentsCompanion.insert({
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    required String id,
+    required String cycleId,
+    required String title,
+    required int amountCents,
+    this.isDaily = const Value.absent(),
+    this.iconKey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       cycleId = Value(cycleId),
+       title = Value(title),
+       amountCents = Value(amountCents);
+  static Insertable<CommitmentRow> custom({
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<bool>? isSynced,
+    Expression<String>? id,
+    Expression<String>? cycleId,
+    Expression<String>? title,
+    Expression<int>? amountCents,
+    Expression<bool>? isDaily,
+    Expression<String>? iconKey,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (id != null) 'id': id,
+      if (cycleId != null) 'cycle_id': cycleId,
+      if (title != null) 'title': title,
+      if (amountCents != null) 'amount_cents': amountCents,
+      if (isDaily != null) 'is_daily': isDaily,
+      if (iconKey != null) 'icon_key': iconKey,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CycleCommitmentsCompanion copyWith({
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<bool>? isSynced,
+    Value<String>? id,
+    Value<String>? cycleId,
+    Value<String>? title,
+    Value<int>? amountCents,
+    Value<bool>? isDaily,
+    Value<String?>? iconKey,
+    Value<int>? rowid,
+  }) {
+    return CycleCommitmentsCompanion(
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      isSynced: isSynced ?? this.isSynced,
+      id: id ?? this.id,
+      cycleId: cycleId ?? this.cycleId,
+      title: title ?? this.title,
+      amountCents: amountCents ?? this.amountCents,
+      isDaily: isDaily ?? this.isDaily,
+      iconKey: iconKey ?? this.iconKey,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (cycleId.present) {
+      map['cycle_id'] = Variable<String>(cycleId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (amountCents.present) {
+      map['amount_cents'] = Variable<int>(amountCents.value);
+    }
+    if (isDaily.present) {
+      map['is_daily'] = Variable<bool>(isDaily.value);
+    }
+    if (iconKey.present) {
+      map['icon_key'] = Variable<String>(iconKey.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CycleCommitmentsCompanion(')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('id: $id, ')
+          ..write('cycleId: $cycleId, ')
+          ..write('title: $title, ')
+          ..write('amountCents: $amountCents, ')
+          ..write('isDaily: $isDaily, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $BudgetCyclesTable budgetCycles = $BudgetCyclesTable(this);
   late final $ExpensesTable expenses = $ExpensesTable(this);
   late final $LeakZonesTable leakZones = $LeakZonesTable(this);
+  late final $CycleCommitmentsTable cycleCommitments = $CycleCommitmentsTable(
+    this,
+  );
   late final CyclesDao cyclesDao = CyclesDao(this as AppDatabase);
   late final ExpensesDao expensesDao = ExpensesDao(this as AppDatabase);
   late final LeakZonesDao leakZonesDao = LeakZonesDao(this as AppDatabase);
@@ -2071,6 +2798,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     budgetCycles,
     expenses,
     leakZones,
+    cycleCommitments,
   ];
 }
 
@@ -2085,6 +2813,8 @@ typedef $$BudgetCyclesTableCreateCompanionBuilder =
       required DateTime startDate,
       required DateTime endDate,
       Value<String> compensationMode,
+      Value<String?> profile,
+      Value<int> reservedCents,
       Value<bool> isActive,
       Value<int> rowid,
     });
@@ -2099,6 +2829,8 @@ typedef $$BudgetCyclesTableUpdateCompanionBuilder =
       Value<DateTime> startDate,
       Value<DateTime> endDate,
       Value<String> compensationMode,
+      Value<String?> profile,
+      Value<int> reservedCents,
       Value<bool> isActive,
       Value<int> rowid,
     });
@@ -2120,6 +2852,26 @@ final class $$BudgetCyclesTableReferences
     ).filter((f) => f.cycleId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_expensesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$CycleCommitmentsTable, List<CommitmentRow>>
+  _cycleCommitmentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.cycleCommitments,
+    aliasName: 'budget_cycles__id__cycle_commitments__cycle_id',
+  );
+
+  $$CycleCommitmentsTableProcessedTableManager get cycleCommitmentsRefs {
+    final manager = $$CycleCommitmentsTableTableManager(
+      $_db,
+      $_db.cycleCommitments,
+    ).filter((f) => f.cycleId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _cycleCommitmentsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -2180,6 +2932,16 @@ class $$BudgetCyclesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reservedCents => $composableBuilder(
+    column: $table.reservedCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get isActive => $composableBuilder(
     column: $table.isActive,
     builder: (column) => ColumnFilters(column),
@@ -2201,6 +2963,31 @@ class $$BudgetCyclesTableFilterComposer
           }) => $$ExpensesTableFilterComposer(
             $db: $db,
             $table: $db.expenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> cycleCommitmentsRefs(
+    Expression<bool> Function($$CycleCommitmentsTableFilterComposer f) f,
+  ) {
+    final $$CycleCommitmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.cycleCommitments,
+      getReferencedColumn: (t) => t.cycleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CycleCommitmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.cycleCommitments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -2265,6 +3052,16 @@ class $$BudgetCyclesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reservedCents => $composableBuilder(
+    column: $table.reservedCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isActive => $composableBuilder(
     column: $table.isActive,
     builder: (column) => ColumnOrderings(column),
@@ -2311,6 +3108,14 @@ class $$BudgetCyclesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get profile =>
+      $composableBuilder(column: $table.profile, builder: (column) => column);
+
+  GeneratedColumn<int> get reservedCents => $composableBuilder(
+    column: $table.reservedCents,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
 
@@ -2338,6 +3143,31 @@ class $$BudgetCyclesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> cycleCommitmentsRefs<T extends Object>(
+    Expression<T> Function($$CycleCommitmentsTableAnnotationComposer a) f,
+  ) {
+    final $$CycleCommitmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.cycleCommitments,
+      getReferencedColumn: (t) => t.cycleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CycleCommitmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.cycleCommitments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$BudgetCyclesTableTableManager
@@ -2353,7 +3183,7 @@ class $$BudgetCyclesTableTableManager
           $$BudgetCyclesTableUpdateCompanionBuilder,
           (CycleRow, $$BudgetCyclesTableReferences),
           CycleRow,
-          PrefetchHooks Function({bool expensesRefs})
+          PrefetchHooks Function({bool expensesRefs, bool cycleCommitmentsRefs})
         > {
   $$BudgetCyclesTableTableManager(_$AppDatabase db, $BudgetCyclesTable table)
     : super(
@@ -2377,6 +3207,8 @@ class $$BudgetCyclesTableTableManager
                 Value<DateTime> startDate = const Value.absent(),
                 Value<DateTime> endDate = const Value.absent(),
                 Value<String> compensationMode = const Value.absent(),
+                Value<String?> profile = const Value.absent(),
+                Value<int> reservedCents = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion(
@@ -2389,6 +3221,8 @@ class $$BudgetCyclesTableTableManager
                 startDate: startDate,
                 endDate: endDate,
                 compensationMode: compensationMode,
+                profile: profile,
+                reservedCents: reservedCents,
                 isActive: isActive,
                 rowid: rowid,
               ),
@@ -2403,6 +3237,8 @@ class $$BudgetCyclesTableTableManager
                 required DateTime startDate,
                 required DateTime endDate,
                 Value<String> compensationMode = const Value.absent(),
+                Value<String?> profile = const Value.absent(),
+                Value<int> reservedCents = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion.insert(
@@ -2415,6 +3251,8 @@ class $$BudgetCyclesTableTableManager
                 startDate: startDate,
                 endDate: endDate,
                 compensationMode: compensationMode,
+                profile: profile,
+                reservedCents: reservedCents,
                 isActive: isActive,
                 rowid: rowid,
               ),
@@ -2426,37 +3264,61 @@ class $$BudgetCyclesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({expensesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (expensesRefs) db.expenses],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (expensesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      CycleRow,
-                      $BudgetCyclesTable,
-                      ExpenseRow,
-                      $ExpensesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$BudgetCyclesTableReferences
-                          ._expensesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$BudgetCyclesTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).expensesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'cycle_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({expensesRefs = false, cycleCommitmentsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (expensesRefs) db.expenses,
+                    if (cycleCommitmentsRefs) db.cycleCommitments,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (expensesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CycleRow,
+                          $BudgetCyclesTable,
+                          ExpenseRow,
+                          $ExpensesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BudgetCyclesTableReferences
+                              ._expensesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BudgetCyclesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).expensesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'cycle_id',
+                          typedResults: items,
+                        ),
+                      if (cycleCommitmentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CycleRow,
+                          $BudgetCyclesTable,
+                          CommitmentRow,
+                          $CycleCommitmentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BudgetCyclesTableReferences
+                              ._cycleCommitmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BudgetCyclesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).cycleCommitmentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'cycle_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -2473,7 +3335,7 @@ typedef $$BudgetCyclesTableProcessedTableManager =
       $$BudgetCyclesTableUpdateCompanionBuilder,
       (CycleRow, $$BudgetCyclesTableReferences),
       CycleRow,
-      PrefetchHooks Function({bool expensesRefs})
+      PrefetchHooks Function({bool expensesRefs, bool cycleCommitmentsRefs})
     >;
 typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<DateTime> createdAt,
@@ -3269,6 +4131,425 @@ typedef $$LeakZonesTableProcessedTableManager =
       LeakZoneRow,
       PrefetchHooks Function()
     >;
+typedef $$CycleCommitmentsTableCreateCompanionBuilder =
+    CycleCommitmentsCompanion Function({
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<bool> isSynced,
+      required String id,
+      required String cycleId,
+      required String title,
+      required int amountCents,
+      Value<bool> isDaily,
+      Value<String?> iconKey,
+      Value<int> rowid,
+    });
+typedef $$CycleCommitmentsTableUpdateCompanionBuilder =
+    CycleCommitmentsCompanion Function({
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<bool> isSynced,
+      Value<String> id,
+      Value<String> cycleId,
+      Value<String> title,
+      Value<int> amountCents,
+      Value<bool> isDaily,
+      Value<String?> iconKey,
+      Value<int> rowid,
+    });
+
+final class $$CycleCommitmentsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $CycleCommitmentsTable, CommitmentRow> {
+  $$CycleCommitmentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $BudgetCyclesTable _cycleIdTable(_$AppDatabase db) => db.budgetCycles
+      .createAlias('cycle_commitments__cycle_id__budget_cycles__id');
+
+  $$BudgetCyclesTableProcessedTableManager get cycleId {
+    final $_column = $_itemColumn<String>('cycle_id')!;
+
+    final manager = $$BudgetCyclesTableTableManager(
+      $_db,
+      $_db.budgetCycles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_cycleIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CycleCommitmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $CycleCommitmentsTable> {
+  $$CycleCommitmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountCents => $composableBuilder(
+    column: $table.amountCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDaily => $composableBuilder(
+    column: $table.isDaily,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BudgetCyclesTableFilterComposer get cycleId {
+    final $$BudgetCyclesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cycleId,
+      referencedTable: $db.budgetCycles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetCyclesTableFilterComposer(
+            $db: $db,
+            $table: $db.budgetCycles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CycleCommitmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CycleCommitmentsTable> {
+  $$CycleCommitmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountCents => $composableBuilder(
+    column: $table.amountCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDaily => $composableBuilder(
+    column: $table.isDaily,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BudgetCyclesTableOrderingComposer get cycleId {
+    final $$BudgetCyclesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cycleId,
+      referencedTable: $db.budgetCycles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetCyclesTableOrderingComposer(
+            $db: $db,
+            $table: $db.budgetCycles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CycleCommitmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CycleCommitmentsTable> {
+  $$CycleCommitmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get amountCents => $composableBuilder(
+    column: $table.amountCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isDaily =>
+      $composableBuilder(column: $table.isDaily, builder: (column) => column);
+
+  GeneratedColumn<String> get iconKey =>
+      $composableBuilder(column: $table.iconKey, builder: (column) => column);
+
+  $$BudgetCyclesTableAnnotationComposer get cycleId {
+    final $$BudgetCyclesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cycleId,
+      referencedTable: $db.budgetCycles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetCyclesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.budgetCycles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CycleCommitmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CycleCommitmentsTable,
+          CommitmentRow,
+          $$CycleCommitmentsTableFilterComposer,
+          $$CycleCommitmentsTableOrderingComposer,
+          $$CycleCommitmentsTableAnnotationComposer,
+          $$CycleCommitmentsTableCreateCompanionBuilder,
+          $$CycleCommitmentsTableUpdateCompanionBuilder,
+          (CommitmentRow, $$CycleCommitmentsTableReferences),
+          CommitmentRow,
+          PrefetchHooks Function({bool cycleId})
+        > {
+  $$CycleCommitmentsTableTableManager(
+    _$AppDatabase db,
+    $CycleCommitmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CycleCommitmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CycleCommitmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CycleCommitmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> cycleId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int> amountCents = const Value.absent(),
+                Value<bool> isDaily = const Value.absent(),
+                Value<String?> iconKey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CycleCommitmentsCompanion(
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+                id: id,
+                cycleId: cycleId,
+                title: title,
+                amountCents: amountCents,
+                isDaily: isDaily,
+                iconKey: iconKey,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                required String id,
+                required String cycleId,
+                required String title,
+                required int amountCents,
+                Value<bool> isDaily = const Value.absent(),
+                Value<String?> iconKey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CycleCommitmentsCompanion.insert(
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+                id: id,
+                cycleId: cycleId,
+                title: title,
+                amountCents: amountCents,
+                isDaily: isDaily,
+                iconKey: iconKey,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CycleCommitmentsTable, CommitmentRow>(table),
+                  $$CycleCommitmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({cycleId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (cycleId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.cycleId,
+                        referencedTable: $$CycleCommitmentsTableReferences
+                            ._cycleIdTable(db),
+                        referencedColumn: $$CycleCommitmentsTableReferences
+                            ._cycleIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CycleCommitmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CycleCommitmentsTable,
+      CommitmentRow,
+      $$CycleCommitmentsTableFilterComposer,
+      $$CycleCommitmentsTableOrderingComposer,
+      $$CycleCommitmentsTableAnnotationComposer,
+      $$CycleCommitmentsTableCreateCompanionBuilder,
+      $$CycleCommitmentsTableUpdateCompanionBuilder,
+      (CommitmentRow, $$CycleCommitmentsTableReferences),
+      CommitmentRow,
+      PrefetchHooks Function({bool cycleId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3279,4 +4560,6 @@ class $AppDatabaseManager {
       $$ExpensesTableTableManager(_db, _db.expenses);
   $$LeakZonesTableTableManager get leakZones =>
       $$LeakZonesTableTableManager(_db, _db.leakZones);
+  $$CycleCommitmentsTableTableManager get cycleCommitments =>
+      $$CycleCommitmentsTableTableManager(_db, _db.cycleCommitments);
 }
