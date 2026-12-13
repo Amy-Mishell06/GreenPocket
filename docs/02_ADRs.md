@@ -32,3 +32,11 @@
   - *Positivas:* Retroalimentación visual inmediata durante simulaciones *What-if* y bajo consumo de recursos al evitar bucles innecesarios.
   - *Negativas:* Exige mantener sincronizados los nombres de inputs/frames entre el archivo vectorial y el código Dart.
 - **Implementación:** Mochi usa Lottie (`assets/animations/mochi_peek.json`) con segmentos por marcador. Qué reacción toca en cada momento lo decide `MochiDirector` (Dart puro, `traffic_engine/presentation/mochi/`): prioridades (el susto le gana a la moneda), cola corta con caducidad y reglas anti-repetición, cubiertas por tests unitarios. `test/traffic_engine/mochi_rig_test.dart` vigila que los nombres de capas y marcadores del JSON coincidan con el código.
+
+## ADR-005: Login Diferido (Lazy Login)
+- **Estado:** Aceptado
+- **Contexto:** Pedir una cuenta antes de mostrar el valor de la app aumenta el abandono en el primer uso, y GreenPocket ya guarda todo localmente (ADR-001).
+- **Decisión:** La cuenta de Supabase es opcional. La app abre directo en la configuración del ciclo o el Dashboard; el inicio de sesión (correo o Google) se ofrece desde el menú de cuenta para respaldar los datos en la nube y se cierra solo al completar la sesión.
+- **Consecuencias:**
+  - *Positivas:* Primer uso sin fricción y funcionamiento completo sin internet ni cuenta.
+  - *Negativas:* Al iniciar sesión por primera vez, la sincronización debe subir los datos creados sin cuenta y asignarlos al nuevo usuario (`user_id` por defecto en Supabase).

@@ -7,7 +7,6 @@ import 'package:green_pocket/core/design_system/design_system.dart';
 import 'package:green_pocket/core/network/supabase_config.dart';
 import 'package:green_pocket/features/auth/data/repositories/supabase_auth_repository.dart';
 import 'package:green_pocket/features/auth/presentation/providers/auth_provider.dart';
-import 'package:green_pocket/features/auth/presentation/screens/login_screen.dart';
 import 'package:green_pocket/features/cycle_plan/presentation/screens/cycle_setup_screen.dart';
 import 'package:green_pocket/features/expenses/data/datasources/location_data_source.dart';
 import 'package:green_pocket/features/expenses/data/datasources/receipt_ocr_data_source.dart';
@@ -87,13 +86,12 @@ class _AppGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Sin sesión: primero inicia sesión (correo o Google).
-    final signedIn = context.select<AuthProvider, bool>((a) => a.isSignedIn);
-    if (!signedIn) return const LoginScreen();
-
-    final (isLoading, hasCycle) = context.select<TrafficEngineProvider, (bool, bool)>(
-      (e) => (e.isLoading, e.hasCycle),
-    );
+    // Login diferido: no se pide cuenta para usar la app; se ofrece desde el
+    // menú de cuenta del Dashboard para respaldar en la nube.
+    final (isLoading, hasCycle) = context
+        .select<TrafficEngineProvider, (bool, bool)>(
+          (e) => (e.isLoading, e.hasCycle),
+        );
 
     if (isLoading) {
       return const Scaffold(
