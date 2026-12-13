@@ -12,6 +12,11 @@ class NeoTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
   final TextStyle? style;
+  final bool obscureText;
+  final Iterable<String>? autofillHints;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? suffixIcon;
 
   const NeoTextField({
     super.key,
@@ -22,6 +27,11 @@ class NeoTextField extends StatelessWidget {
     this.keyboardType,
     this.onChanged,
     this.style,
+    this.obscureText = false,
+    this.autofillHints,
+    this.textInputAction,
+    this.onSubmitted,
+    this.suffixIcon,
   });
 
   @override
@@ -35,12 +45,19 @@ class NeoTextField extends StatelessWidget {
       controller: controller,
       keyboardType: keyboardType,
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      obscureText: obscureText,
+      autocorrect: !obscureText,
+      enableSuggestions: !obscureText,
+      autofillHints: autofillHints,
+      textInputAction: textInputAction,
       style: style ?? AppTextStyles.body,
       cursorColor: AppColors.inkBorder,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         prefixText: prefixText,
+        suffixIcon: suffixIcon,
         labelStyle: AppTextStyles.label,
         floatingLabelStyle: AppTextStyles.label.copyWith(color: AppColors.inkBorder),
         filled: true,

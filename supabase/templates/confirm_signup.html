@@ -1,0 +1,27 @@
+<!--
+  Supabase → Authentication → Email Templates → "Confirm signup"
+  Asunto sugerido: Confirma tu cuenta de GreenPocket
+  {{ .ConfirmationURL }} ya incluye el redirect a greenpocket://login-callback
+  (la app lo envía como emailRedirectTo al registrarse).
+-->
+<div style="margin:0;padding:24px;background:#FAF9F6;font-family:Arial,Helvetica,sans-serif;color:#18181B;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;">
+    <tr>
+      <td style="background:#A7F3D0;border:2px solid #18181B;border-radius:20px;padding:28px;box-shadow:4px 4px 0 #18181B;">
+        <p style="margin:0 0 4px;font-size:13px;font-weight:bold;color:#52525B;">GreenPocket</p>
+        <h1 style="margin:0 0 12px;font-size:24px;">Confirma tu correo</h1>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.5;">
+          ¡Hola! Toca el botón <strong>desde tu celular</strong> para activar tu cuenta
+          y volver a la app con tu semáforo listo.
+        </p>
+        <a href="{{ .ConfirmationURL }}"
+           style="display:inline-block;background:#10B981;color:#18181B;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 22px;border:2px solid #18181B;border-radius:14px;">
+          Activar mi cuenta
+        </a>
+        <p style="margin:20px 0 0;font-size:12px;color:#52525B;line-height:1.5;">
+          Si no creaste una cuenta en GreenPocket, ignora este correo.
+        </p>
+      </td>
+    </tr>
+  </table>
+</div>
