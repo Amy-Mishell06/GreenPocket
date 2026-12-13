@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../cycle_plan/presentation/screens/cycle_setup_screen.dart';
 import '../../../expenses/domain/entities/expense.dart';
 import '../../../expenses/domain/entities/leak_zone.dart';
@@ -19,7 +20,9 @@ import '../../domain/entities/cycle_summary.dart';
 import '../providers/traffic_engine_provider.dart';
 import '../widgets/compensation_banner.dart';
 import '../widgets/base_savings_card.dart';
+import '../widgets/cycle_ended_card.dart';
 import '../widgets/hero_status_card.dart';
+import '../mochi/mochi_director.dart';
 import 'what_if_sheet.dart';
 
 /// Pantalla principal. Cada bloque usa su propio `Selector` para que,
@@ -68,36 +71,62 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openWhatIf({bool fromShake = false}) async {
-    if (_sheetOpen) return;
+    if (_sheetOpen || context.read<TrafficEngineProvider>().cycleEnded) return;
     _sheetOpen = true;
     if (fromShake) HapticFeedback.mediumImpact();
-    await showWhatIfSheet(
-      context,
-      onRegister: (amount) => _openAddExpense(initialAmount: amount),
-    );
+    // El formulario se abre DESPUÉS de cerrar el simulador, para que nunca
+    // haya dos hojas a la vez ni se libere _sheetOpen con una abierta.
+    double? toRegister;
+    await showWhatIfSheet(context, onRegister: (amount) => toRegister = amount);
+    if (toRegister != null && mounted) {
+      await showAddExpenseSheet(context, initialAmount: toRegister);
+    }
     _sheetOpen = false;
   }
 
-  Future<void> _openAddExpense({double? initialAmount}) async {
-    if (_sheetOpen && initialAmount == null) return;
+  Future<void> _openAddExpense() async {
+    if (_sheetOpen) return;
     _sheetOpen = true;
-    await showAddExpenseSheet(context, initialAmount: initialAmount);
+    await showAddExpenseSheet(context);
     _sheetOpen = false;
+  }
+
+  void _openCycleSetup() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const CycleSetupScreen(),
+    ));
+  }
+
+  void _deleteExpense(Expense expense) {
+    final provider = context.read<ExpensesProvider>();
+    provider.delete(expense.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        backgroundColor: AppColors.inkBorder,
+        content: Text('Gasto eliminado: ${expense.description}'),
+        action: SnackBarAction(
+          label: 'Deshacer',
+          textColor: AppColors.statusGreenBg,
+          onPressed: () => provider.restore(expense.id),
+        ),
+      ));
   }
 
   @override
   Widget build(BuildContext context) {
+    final ended = context.select<TrafficEngineProvider, bool>((e) => e.cycleEnded);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('GreenPocket'),
         actions: [
           IconButton(
             tooltip: 'Nuevo ciclo',
-            icon: const Icon(Icons.tune_rounded),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => const CycleSetupScreen(),
-            )),
+            icon: const Icon(Icons.autorenew_rounded),
+            onPressed: _openCycleSetup,
           ),
+          const _AccountMenu(),
         ],
       ),
       body: SafeArea(
@@ -106,36 +135,49 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Selector<TrafficEngineProvider, CycleSummary?>(
               selector: (_, e) => e.summary,
-              builder: (_, summary, _) => summary == null
-                  ? const SizedBox.shrink()
-                  : HeroStatusCard(summary: summary),
+              builder: (_, summary, _) {
+                if (summary == null) return const SizedBox.shrink();
+                return ended
+                    ? CycleEndedCard(summary: summary, onStartNew: _openCycleSetup)
+                    : Selector<ExpensesProvider, Expense?>(
+                        selector: (_, p) => p.lastSaved,
+                        builder: (_, saved, _) => HeroStatusCard(
+                          summary: summary,
+                          lastExpense: saved == null
+                              ? null
+                              : ExpenseRegistered(saved.id, brokeMargin: saved.brokeMargin),
+                        ),
+                      );
+              },
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: NeoButton(
-                    label: 'Registrar',
-                    icon: Icons.add_rounded,
-                    onPressed: _openAddExpense,
+            if (!ended) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: NeoButton(
+                      label: 'Registrar',
+                      icon: Icons.add_rounded,
+                      onPressed: _openAddExpense,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: NeoButton(
-                    label: '¿Y si compro?',
-                    icon: Icons.science_rounded,
-                    backgroundColor: AppColors.surfaceCard,
-                    onPressed: _openWhatIf,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: NeoButton(
+                      label: '¿Y si compro?',
+                      icon: Icons.science_rounded,
+                      backgroundColor: AppColors.surfaceCard,
+                      onPressed: _openWhatIf,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: Text('Tip: agita el teléfono para abrir el simulador',
-                  style: AppTextStyles.label),
-            ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: Text('Tip: agita el teléfono para abrir el simulador',
+                    style: AppTextStyles.label),
+              ),
+            ],
             Selector<ExpensesProvider, LeakZone?>(
               selector: (_, p) => p.currentZone,
               builder: (_, zone, _) => zone == null
@@ -145,13 +187,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                       child: LeakZoneBanner(zone: zone),
                     ),
             ),
-            const SizedBox(height: 16),
-            Selector<TrafficEngineProvider, (double, double)>(
-              selector: (_, e) =>
-                  (e.summary?.baseSavings ?? 0, e.summary?.deficit ?? 0),
-              builder: (_, data, _) =>
-                  BaseSavingsCard(baseSavings: data.$1, deficit: data.$2),
-            ),
+            if (!ended) ...[
+              const SizedBox(height: 16),
+              Selector<TrafficEngineProvider, (double, double)>(
+                selector: (_, e) =>
+                    (e.summary?.baseSavings ?? 0, e.summary?.deficit ?? 0),
+                builder: (_, data, _) =>
+                    BaseSavingsCard(baseSavings: data.$1, deficit: data.$2),
+              ),
+            ],
             Selector<TrafficEngineProvider,
                 (List<CompensationPlan>, CompensationMode?)>(
               selector: (_, e) => (e.plans, e.cycle?.mode),
@@ -185,8 +229,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   );
                 }
-                final provider =
-                    Provider.of<ExpensesProvider>(context, listen: false);
                 return Column(
                   children: [
                     for (final e in expenses)
@@ -194,7 +236,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         padding: const EdgeInsets.only(bottom: 10),
                         child: ExpenseTile(
                           expense: e,
-                          onDelete: () => provider.delete(e.id),
+                          onDelete: () => _deleteExpense(e),
                         ),
                       ),
                   ],
@@ -204,6 +246,73 @@ class _DashboardScreenState extends State<DashboardScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Menú de cuenta: muestra el correo y permite cerrar sesión.
+class _AccountMenu extends StatelessWidget {
+  const _AccountMenu();
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.backgroundCanvas,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.inkBorder, width: 2),
+        ),
+        title: Text('¿Cerrar sesión?', style: AppTextStyles.title),
+        content: Text(
+          'Tus ciclos y gastos se quedan guardados en este teléfono.',
+          style: AppTextStyles.body,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Cancelar', style: AppTextStyles.button),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Cerrar sesión',
+                style: AppTextStyles.button.copyWith(color: AppColors.statusRedAccent)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await auth.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final email = context.select<AuthProvider, String?>((a) => a.user?.email);
+
+    return PopupMenuButton<void>(
+      tooltip: 'Cuenta',
+      icon: const Icon(Icons.account_circle_rounded),
+      color: AppColors.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.inkBorder, width: 2),
+      ),
+      itemBuilder: (_) => [
+        PopupMenuItem<void>(
+          enabled: false,
+          child: Text(email ?? 'Tu cuenta', style: AppTextStyles.label),
+        ),
+        PopupMenuItem<void>(
+          onTap: () => _confirmSignOut(context),
+          child: Row(
+            children: [
+              const Icon(Icons.logout_rounded, color: AppColors.inkBorder, size: 20),
+              const SizedBox(width: 10),
+              Text('Cerrar sesión', style: AppTextStyles.body),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
