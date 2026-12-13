@@ -15,6 +15,7 @@ import 'package:green_pocket/features/expenses/data/repositories/expense_reposit
 import 'package:green_pocket/features/expenses/data/repositories/leak_zone_repository_impl.dart';
 import 'package:green_pocket/features/expenses/domain/usecases/add_expense.dart';
 import 'package:green_pocket/features/expenses/presentation/providers/expenses_provider.dart';
+import 'package:green_pocket/features/splash/presentation/splash_screen.dart';
 import 'package:green_pocket/features/traffic_engine/data/repositories/budget_repository_impl.dart';
 import 'package:green_pocket/features/traffic_engine/presentation/providers/traffic_engine_provider.dart';
 import 'package:green_pocket/features/traffic_engine/presentation/screens/dashboard_screen.dart';
@@ -80,9 +81,17 @@ class GreenPocketApp extends StatelessWidget {
   }
 }
 
-/// Muestra la configuración del ciclo la primera vez y luego el Dashboard.
-class _AppGate extends StatelessWidget {
+/// Splash mientras Drift carga (mínimo 1.6 s); luego la configuración del
+/// ciclo la primera vez o el Dashboard si ya hay un ciclo.
+class _AppGate extends StatefulWidget {
   const _AppGate();
+
+  @override
+  State<_AppGate> createState() => _AppGateState();
+}
+
+class _AppGateState extends State<_AppGate> {
+  bool _splashDone = false;
 
   @override
   Widget build(BuildContext context) {
@@ -93,13 +102,23 @@ class _AppGate extends StatelessWidget {
           (e) => (e.isLoading, e.hasCycle),
         );
 
-    if (isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.inkBorder),
-        ),
+    final Widget child;
+    if (!_splashDone || isLoading) {
+      // Si Drift tarda más que la animación, el splash queda en su último
+      // cuadro hasta que haya datos.
+      child = SplashScreen(
+        key: const ValueKey('splash'),
+        onFinished: () => setState(() => _splashDone = true),
       );
+    } else {
+      child = hasCycle
+          ? const DashboardScreen(key: ValueKey('dashboard'))
+          : const CycleSetupScreen(key: ValueKey('setup'));
     }
-    return hasCycle ? const DashboardScreen() : const CycleSetupScreen();
+    return AnimatedSwitcher(
+      duration: NeoMotion.of(context, NeoMotion.slow),
+      switchInCurve: Curves.easeOutCubic,
+      child: child,
+    );
   }
 }
