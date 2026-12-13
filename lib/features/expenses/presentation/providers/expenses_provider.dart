@@ -49,6 +49,7 @@ class ExpensesProvider extends ChangeNotifier {
   /// Zona de Fuga donde está el usuario ahora mismo (alerta preventiva).
   LeakZone? get currentZone => _currentZone;
 
+
   void init() {
     _zonesSub ??= _leakZoneRepository.watchZones().listen((z) {
       _zones = z;
@@ -75,12 +76,15 @@ class ExpensesProvider extends ChangeNotifier {
     if (cycle == null) {
       throw StateError('No hay un ciclo activo para registrar el gasto.');
     }
+    if (_engine.cycleEnded) {
+      throw StateError('Tu ciclo ya terminó. Empieza uno nuevo para registrar gastos.');
+    }
 
     // ¿Este gasto hace que el día supere la cuota segura?
     final simulation = _engine.simulate(amount);
     final brokeMargin = (simulation?.after.overToday ?? 0) > 0.004;
 
-    return _addExpense(Expense(
+    final expense = Expense(
       id: _uuid.v4(),
       cycleId: cycle.id,
       amount: amount,
@@ -91,13 +95,17 @@ class ExpensesProvider extends ChangeNotifier {
       latitude: point?.latitude,
       longitude: point?.longitude,
       brokeMargin: brokeMargin,
-    ));
+    );
+    final result = await _addExpense(expense);
+    return result;
   }
 
   Future<void> delete(String id) {
     _engine.removeExpenseLocally(id);
     return _expenseRepository.deleteExpense(id);
   }
+
+  Future<void> restore(String id) => _expenseRepository.restoreExpense(id);
 
   @override
   void dispose() {
