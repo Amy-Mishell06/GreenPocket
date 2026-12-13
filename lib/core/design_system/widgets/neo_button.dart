@@ -1,0 +1,83 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../app_colors.dart';
+import '../app_text_styles.dart';
+
+/// Botón que se "hunde" como una pieza física al presionarlo.
+class NeoButton extends StatefulWidget {
+  final String label;
+  final VoidCallback? onPressed; // null = botón deshabilitado
+  final Color backgroundColor;
+  final IconData? icon;
+
+  const NeoButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.backgroundColor = AppColors.statusGreenAccent,
+    this.icon,
+  });
+
+  @override
+  State<NeoButton> createState() => _NeoButtonState();
+}
+
+class _NeoButtonState extends State<NeoButton> {
+  bool _pressed = false;
+
+  bool get _enabled => widget.onPressed != null;
+
+  void _setPressed(bool value) {
+    if (!_enabled || _pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double shadow = _pressed ? 1 : 4; // sombra 4 → 1
+    final double shift = _pressed ? 3 : 0;  // se mueve 3px
+
+    return Semantics(
+      button: true,
+      enabled: _enabled,
+      child: GestureDetector(
+        onTapDown: (_) => _setPressed(true),
+        onTapUp: (_) => _setPressed(false),
+        onTapCancel: () => _setPressed(false),
+        onTap: widget.onPressed,
+        child: Opacity(
+          opacity: _enabled ? 1 : 0.5,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOut,
+            transform: Matrix4.translationValues(shift, shift, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              color: widget.backgroundColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.inkBorder, width: 2.2),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.inkBorder,
+                  offset: Offset(shadow, shadow),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.icon != null) ...[
+                  Icon(widget.icon, size: 20, color: AppColors.inkBorder),
+                  const SizedBox(width: 8),
+                ],
+                Text(widget.label, style: AppTextStyles.button),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
