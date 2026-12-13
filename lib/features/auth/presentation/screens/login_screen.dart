@@ -8,8 +8,18 @@ import '../providers/auth_provider.dart';
 import '../widgets/google_sign_in_button.dart';
 
 /// Inicio de sesión y registro: correo + contraseña o Google.
+///
+/// Login diferido (lazy login): la cuenta es opcional. La app funciona
+/// completa sin sesión (los datos viven en el teléfono, ADR-001) y esta
+/// pantalla se abre desde el menú de cuenta solo para respaldar en la nube.
+/// Se cierra sola en cuanto la sesión queda iniciada.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  static Route<void> route() => MaterialPageRoute<void>(
+    builder: (_) => const LoginScreen(),
+    fullscreenDialog: true,
+  );
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -22,9 +32,22 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isSignUp = false;
   bool _showPassword = false;
   String? _localError;
+  late final AuthProvider _auth = context.read<AuthProvider>();
+
+  @override
+  void initState() {
+    super.initState();
+    _auth.addListener(_closeWhenSignedIn);
+  }
+
+  /// También cubre Google y el enlace del correo, que vuelven por deep link.
+  void _closeWhenSignedIn() {
+    if (_auth.isSignedIn && mounted) Navigator.of(context).maybePop();
+  }
 
   @override
   void dispose() {
+    _auth.removeListener(_closeWhenSignedIn);
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
@@ -73,12 +96,30 @@ class _LoginScreenState extends State<LoginScreen> {
     final pending = auth.pendingConfirmationEmail;
 
     return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: Text('Ahora no', style: AppTextStyles.button),
+          ),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
           children: [
             const _BrandHeader(),
-            const SizedBox(height: 28),
+            const SizedBox(height: 16),
+            Text(
+              'Crear una cuenta es opcional: GreenPocket funciona sin ella y tus '
+              'datos se quedan en este teléfono. Con una cuenta podrás respaldarlos '
+              'en la nube.',
+              style: AppTextStyles.label,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
             if (pending != null)
               _ConfirmEmailCard(email: pending)
             else
@@ -135,12 +176,18 @@ class _LoginScreenState extends State<LoginScreen> {
             autofillHints: [
               _isSignUp ? AutofillHints.newPassword : AutofillHints.password,
             ],
-            textInputAction: _isSignUp ? TextInputAction.next : TextInputAction.done,
+            textInputAction: _isSignUp
+                ? TextInputAction.next
+                : TextInputAction.done,
             onSubmitted: _isSignUp ? null : (_) => _submit(),
             suffixIcon: IconButton(
-              tooltip: _showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña',
+              tooltip: _showPassword
+                  ? 'Ocultar contraseña'
+                  : 'Mostrar contraseña',
               icon: Icon(
-                _showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                _showPassword
+                    ? Icons.visibility_off_rounded
+                    : Icons.visibility_rounded,
                 color: AppColors.inkBorder,
               ),
               onPressed: () => setState(() => _showPassword = !_showPassword),
@@ -161,7 +208,9 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 12),
             Text(
               error,
-              style: AppTextStyles.body.copyWith(color: AppColors.statusRedAccent),
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.statusRedAccent,
+              ),
             ),
           ],
           const SizedBox(height: 20),
@@ -169,20 +218,24 @@ class _LoginScreenState extends State<LoginScreen> {
             label: auth.isBusy
                 ? 'Un momento…'
                 : _isSignUp
-                    ? 'Crear cuenta con correo'
-                    : 'Entrar con correo',
+                ? 'Crear cuenta con correo'
+                : 'Entrar con correo',
             icon: Icons.mail_rounded,
             onPressed: auth.isBusy ? null : _submit,
           ),
           const SizedBox(height: 20),
           Row(
             children: [
-              const Expanded(child: Divider(color: AppColors.inkBorder, thickness: 1.5)),
+              const Expanded(
+                child: Divider(color: AppColors.inkBorder, thickness: 1.5),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text('o', style: AppTextStyles.label),
               ),
-              const Expanded(child: Divider(color: AppColors.inkBorder, thickness: 1.5)),
+              const Expanded(
+                child: Divider(color: AppColors.inkBorder, thickness: 1.5),
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -213,7 +266,11 @@ class _ConfirmEmailCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.mark_email_unread_rounded, size: 36, color: AppColors.inkBorder),
+              const Icon(
+                Icons.mark_email_unread_rounded,
+                size: 36,
+                color: AppColors.inkBorder,
+              ),
               const SizedBox(height: 10),
               Text('Revisa tu correo', style: AppTextStyles.title),
               const SizedBox(height: 6),
@@ -223,14 +280,21 @@ class _ConfirmEmailCard extends StatelessWidget {
                 style: AppTextStyles.body,
               ),
               const SizedBox(height: 6),
-              Text('¿No llega? Revisa la carpeta de spam.', style: AppTextStyles.label),
+              Text(
+                '¿No llega? Revisa la carpeta de spam.',
+                style: AppTextStyles.label,
+              ),
             ],
           ),
         ),
         if (auth.error != null) ...[
           const SizedBox(height: 12),
-          Text(auth.error!,
-              style: AppTextStyles.body.copyWith(color: AppColors.statusRedAccent)),
+          Text(
+            auth.error!,
+            style: AppTextStyles.body.copyWith(
+              color: AppColors.statusRedAccent,
+            ),
+          ),
         ],
         const SizedBox(height: 20),
         NeoButton(
@@ -243,10 +307,14 @@ class _ConfirmEmailCard extends StatelessWidget {
                   final messenger = ScaffoldMessenger.of(context);
                   await auth.resendConfirmation();
                   if (auth.error == null) {
-                    messenger.showSnackBar(const SnackBar(
-                      backgroundColor: AppColors.inkBorder,
-                      content: Text('Listo: te reenviamos el correo de confirmación.'),
-                    ));
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        backgroundColor: AppColors.inkBorder,
+                        content: Text(
+                          'Listo: te reenviamos el correo de confirmación.',
+                        ),
+                      ),
+                    );
                   }
                 },
         ),
@@ -281,7 +349,10 @@ class _BrandHeader extends StatelessWidget {
               child: Column(
                 children: [
                   const SizedBox(height: 8),
-                  Text('GreenPocket', style: AppTextStyles.title.copyWith(fontSize: 28)),
+                  Text(
+                    'GreenPocket',
+                    style: AppTextStyles.title.copyWith(fontSize: 28),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Tu presupuesto convertido en un semáforo diario.',
