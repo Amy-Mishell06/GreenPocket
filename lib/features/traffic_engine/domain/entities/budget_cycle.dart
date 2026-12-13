@@ -49,6 +49,9 @@ class BudgetCycle {
     return count;
   }
 
+  /// true si [today] ya es posterior al último día del ciclo.
+  bool hasEndedBy(DateTime today) => dateOnly(today).isAfter(dateOnly(endDate));
+
   bool contains(DateTime moment) {
     final d = dateOnly(moment);
     return !d.isBefore(dateOnly(startDate)) && !d.isAfter(dateOnly(endDate));

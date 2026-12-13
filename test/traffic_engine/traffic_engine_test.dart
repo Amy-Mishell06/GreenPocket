@@ -26,6 +26,12 @@ void main() {
       expect(c.daysLeftIncluding(DateTime(2026, 12, 9)), 8);
       expect(c.weekendDaysFrom(DateTime(2026, 12, 10)), 2); // sáb 12 y dom 13
     });
+
+    test('sabe cuándo terminó', () {
+      final c = cycle();
+      expect(c.hasEndedBy(DateTime(2026, 12, 16, 23, 59)), isFalse); // último día
+      expect(c.hasEndedBy(DateTime(2026, 12, 17)), isTrue);
+    });
   });
 
   group('EvaluateTrafficStatus', () {
@@ -79,6 +85,57 @@ void main() {
           spentToday: 0,
           today: DateTime(2026, 12, 9));
       expect(s.todayQuota, closeTo(10 - 10 / 3, 0.001));
+    });
+
+    test('Modo Express salda el déficit completo en 3 días', () {
+      // Día 1 (lun 7): gasta $25 → déficit $15. Ventana: 8, 9 y 10 de dic.
+      // Si cada día gasta exactamente su cuota, el déficit debe llegar a 0.
+      final c = cycle(CompensationMode.express);
+      final byDay = <DateTime, double>{BudgetCycle.dateOnly(DateTime(2026, 12, 7)): 25};
+      var before = 25.0;
+
+      for (final day in [8, 9, 10]) {
+        final today = DateTime(2026, 12, day);
+        final s = evaluate(
+            cycle: c,
+            spentBeforeToday: before,
+            spentToday: 0,
+            today: today,
+            spentByDay: byDay);
+        // Recorte fijo de $5/día: no decae cada día.
+        expect(s.todayQuota, closeTo(5, 0.001), reason: 'día $day');
+        byDay[BudgetCycle.dateOnly(today)] = s.todayQuota;
+        before += s.todayQuota;
+      }
+
+      final after = evaluate(
+          cycle: c,
+          spentBeforeToday: before,
+          spentToday: 0,
+          today: DateTime(2026, 12, 11),
+          spentByDay: byDay);
+      expect(after.deficit, closeTo(0, 0.001));
+      expect(after.todayQuota, closeTo(10, 0.001));
+    });
+
+    test('Modo Express pasa a Suave si la ventana venció sin saldar', () {
+      // Déficit nace el 8; el 11 la ventana (8–10) ya venció y sigue habiendo
+      // $6 de déficit → se reparte entre los 6 días que quedan.
+      final c = cycle(CompensationMode.express);
+      final byDay = {
+        BudgetCycle.dateOnly(DateTime(2026, 12, 7)): 25.0,
+        BudgetCycle.dateOnly(DateTime(2026, 12, 8)): 7.0,
+        BudgetCycle.dateOnly(DateTime(2026, 12, 9)): 7.0,
+        BudgetCycle.dateOnly(DateTime(2026, 12, 10)): 7.0,
+      };
+      final s = evaluate(
+          cycle: c,
+          spentBeforeToday: 46,
+          spentToday: 0,
+          today: DateTime(2026, 12, 11),
+          spentByDay: byDay);
+      expect(s.deficit, closeTo(6, 0.001));
+      expect(s.todayQuota, closeTo(10 - 6 / 6, 0.001));
     });
 
     test('Modo Fin de semana no recorta entre semana', () {
