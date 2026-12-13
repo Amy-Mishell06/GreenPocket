@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:green_pocket/core/database/app_database.dart';
 import 'package:green_pocket/core/design_system/design_system.dart';
+import 'package:green_pocket/core/network/supabase_config.dart';
+import 'package:green_pocket/features/auth/data/repositories/supabase_auth_repository.dart';
+import 'package:green_pocket/features/auth/presentation/providers/auth_provider.dart';
+import 'package:green_pocket/features/auth/presentation/screens/login_screen.dart';
 import 'package:green_pocket/features/cycle_plan/presentation/screens/cycle_setup_screen.dart';
 import 'package:green_pocket/features/expenses/data/datasources/location_data_source.dart';
 import 'package:green_pocket/features/expenses/data/datasources/receipt_ocr_data_source.dart';
@@ -15,11 +20,19 @@ import 'package:green_pocket/features/traffic_engine/data/repositories/budget_re
 import 'package:green_pocket/features/traffic_engine/presentation/providers/traffic_engine_provider.dart';
 import 'package:green_pocket/features/traffic_engine/presentation/screens/dashboard_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Supabase Auth: recupera la sesión guardada (funciona sin internet) y
+  // escucha el deep link greenpocket://login-callback (correo y Google).
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.publishableKey,
+  );
+  final authRepository = SupabaseAuthRepository(Supabase.instance.client.auth);
+
   // Capa de datos: Drift es la única fuente de verdad (ADR-001).
-  // PENDIENTE (Carlos): inicializar Supabase y el SyncWorker aquí.
+  // PENDIENTE (Carlos): SyncWorker hacia Supabase (docs/04_SUPABASE.md).
   final db = AppDatabase();
   final budgetRepository = BudgetRepositoryImpl(db.cyclesDao);
   final expenseRepository = ExpenseRepositoryImpl(db.expensesDao);
@@ -28,6 +41,9 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => AuthProvider(authRepository)..init(),
+        ),
         Provider<SpeechDataSource>(create: (_) => SpeechDataSource()),
         Provider<ReceiptOcrDataSource>(create: (_) => ReceiptOcrDataSource()),
         ChangeNotifierProvider<TrafficEngineProvider>(
@@ -71,6 +87,10 @@ class _AppGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Sin sesión: primero inicia sesión (correo o Google).
+    final signedIn = context.select<AuthProvider, bool>((a) => a.isSignedIn);
+    if (!signedIn) return const LoginScreen();
+
     final (isLoading, hasCycle) = context.select<TrafficEngineProvider, (bool, bool)>(
       (e) => (e.isLoading, e.hasCycle),
     );
