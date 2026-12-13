@@ -1,0 +1,312 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../../core/constants/expense_categories.dart';
+import '../../../../core/design_system/design_system.dart';
+import '../../../../core/utils/expense_text_parser.dart';
+import '../../../../core/utils/geo_utils.dart';
+import '../../../../core/utils/money_formatter.dart';
+import '../../../traffic_engine/presentation/providers/traffic_engine_provider.dart';
+import '../../data/datasources/receipt_ocr_data_source.dart';
+import '../../data/datasources/speech_data_source.dart';
+import '../../domain/entities/expense.dart';
+import '../../domain/entities/leak_zone.dart';
+import '../../domain/usecases/add_expense.dart';
+import '../providers/expenses_provider.dart';
+import '../widgets/category_icon.dart';
+import '../widgets/impact_preview_card.dart';
+import '../widgets/leak_zone_banner.dart';
+
+/// Abre el registro rápido de gasto (manual, voz u OCR).
+Future<void> showAddExpenseSheet(BuildContext context, {double? initialAmount}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.backgroundCanvas,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      side: BorderSide(color: AppColors.inkBorder, width: 2),
+    ),
+    builder: (_) => AddExpenseSheet(initialAmount: initialAmount),
+  );
+}
+
+class AddExpenseSheet extends StatefulWidget {
+  final double? initialAmount;
+
+  const AddExpenseSheet({super.key, this.initialAmount});
+
+  @override
+  State<AddExpenseSheet> createState() => _AddExpenseSheetState();
+}
+
+class _AddExpenseSheetState extends State<AddExpenseSheet> {
+  final _amountCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _parser = const ExpenseTextParser();
+  late final SpeechDataSource _speech;
+
+  ExpenseCategory _category = ExpenseCategory.food;
+  ExpenseSource _source = ExpenseSource.manual;
+  GeoPoint? _point;
+  bool _locating = true;
+  bool _listening = false;
+  bool _scanning = false;
+  bool _saving = false;
+  String? _hint;
+
+  @override
+  void initState() {
+    super.initState();
+    _speech = context.read<SpeechDataSource>();
+    if (widget.initialAmount != null) {
+      _amountCtrl.text = widget.initialAmount!.toStringAsFixed(2);
+    }
+    // Ubicación en segundo plano: si no hay permiso, se guarda sin ella.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final point = await context.read<ExpensesProvider>().locate();
+      if (!mounted) return;
+      setState(() {
+        _point = point;
+        _locating = false;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_listening) _speech.stop();
+    _amountCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  double? get _amount =>
+      double.tryParse(_amountCtrl.text.trim().replaceAll(',', '.'));
+
+  // ------------------------------------------------------------- voz
+
+  Future<void> _toggleVoice() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+
+    final available = await _speech.init();
+    if (!mounted) return;
+    if (!available) {
+      setState(() => _hint = 'El reconocimiento de voz no está disponible o no diste permiso de micrófono.');
+      return;
+    }
+
+    setState(() {
+      _listening = true;
+      _hint = 'Escuchando… di algo como "Café 2.75".';
+    });
+
+    await _speech.listen((text, isFinal) {
+      if (!mounted) return;
+      final parsed = _parser.parse(text);
+      setState(() {
+        _hint = '"$text"';
+        if (parsed.hasAmount) _amountCtrl.text = parsed.amount!.toStringAsFixed(2);
+        _descCtrl.text = parsed.description;
+        _category = parsed.category;
+        _source = ExpenseSource.voice;
+        if (isFinal) _listening = false;
+      });
+    });
+  }
+
+  // ------------------------------------------------------------- OCR
+
+  Future<void> _scanReceipt() async {
+    setState(() {
+      _scanning = true;
+      _hint = 'Leyendo el recibo…';
+    });
+    try {
+      final result = await context.read<ReceiptOcrDataSource>().scanReceipt();
+      if (!mounted) return;
+      setState(() {
+        if (result == null) {
+          _hint = null;
+        } else if (result.total == null) {
+          _hint = 'No encontré el total. Escríbelo a mano.';
+        } else {
+          _amountCtrl.text = result.total!.toStringAsFixed(2);
+          if (_descCtrl.text.isEmpty) _descCtrl.text = 'Recibo';
+          _source = ExpenseSource.ocr;
+          _hint = 'Total detectado: ${MoneyFormatter.format(result.total!)}. Revísalo antes de guardar.';
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _hint = 'No se pudo usar la cámara en este dispositivo.');
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  // ---------------------------------------------------------- guardar
+
+  Future<void> _save() async {
+    final amount = _amount;
+    if (amount == null || amount <= 0) {
+      setState(() => _hint = 'Escribe un monto válido.');
+      return;
+    }
+
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    final AddExpenseResult result;
+    try {
+      result = await context.read<ExpensesProvider>().save(
+            amount: amount,
+            category: _category,
+            description: _descCtrl.text,
+            source: _source,
+            point: _point,
+          );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _hint = 'No se pudo guardar: $e';
+        });
+      }
+      return;
+    }
+
+    navigator.pop();
+    final zone = result.zone;
+    if (zone != null) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: AppColors.inkBorder,
+        content: Text(result.zoneIsNew
+            ? '⚠️ Nueva Zona de Fuga: rompiste tu margen ${zone.hitCount} veces cerca de aquí.'
+            : '⚠️ Otra vez en tu Zona de Fuga (${zone.hitCount} veces).'),
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = _amount;
+    final preview = amount != null && amount > 0
+        ? context.watch<TrafficEngineProvider>().simulate(amount)
+        : null;
+    final zone = context.select<ExpensesProvider, LeakZone?>((p) => p.currentZone);
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 12, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Registrar gasto', style: AppTextStyles.title),
+              const SizedBox(height: 12),
+              if (zone != null) ...[
+                LeakZoneBanner(zone: zone),
+                const SizedBox(height: 12),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: NeoButton(
+                      label: _listening ? 'Detener' : 'Dictar',
+                      icon: _listening ? Icons.stop_rounded : Icons.mic_rounded,
+                      backgroundColor: _listening
+                          ? AppColors.statusRedAccent
+                          : AppColors.savingsPurple,
+                      onPressed: _scanning ? null : _toggleVoice,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: NeoButton(
+                      label: _scanning ? 'Leyendo…' : 'Recibo',
+                      icon: Icons.document_scanner_rounded,
+                      backgroundColor: AppColors.statusYellowBg,
+                      onPressed: _scanning || _listening ? null : _scanReceipt,
+                    ),
+                  ),
+                ],
+              ),
+              if (_hint != null) ...[
+                const SizedBox(height: 10),
+                Text(_hint!, style: AppTextStyles.label),
+              ],
+              const SizedBox(height: 16),
+              NeoTextField(
+                controller: _amountCtrl,
+                label: 'Monto',
+                prefixText: '\$ ',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: AppTextStyles.amount,
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              NeoTextField(
+                controller: _descCtrl,
+                label: 'Descripción (opcional)',
+                hint: 'Almuerzo, bus, copias…',
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in ExpenseCategory.values)
+                    NeoChip(
+                      label: c.label,
+                      icon: c.icon,
+                      selected: _category == c,
+                      onTap: () => setState(() => _category = c),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(
+                    _point != null ? Icons.place_rounded : Icons.location_off_rounded,
+                    size: 16,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _locating
+                        ? 'Obteniendo ubicación…'
+                        : _point != null
+                            ? 'Se guardará con tu ubicación'
+                            : 'Sin ubicación (no afecta el registro)',
+                    style: AppTextStyles.label,
+                  ),
+                ],
+              ),
+              if (preview != null) ...[
+                const SizedBox(height: 16),
+                ImpactPreviewCard(result: preview),
+              ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: NeoButton(
+                  label: _saving ? 'Guardando…' : 'Guardar gasto',
+                  icon: Icons.check_rounded,
+                  onPressed: _saving ? null : _save,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
