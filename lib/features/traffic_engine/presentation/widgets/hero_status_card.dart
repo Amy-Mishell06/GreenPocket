@@ -3,50 +3,63 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/utils/money_formatter.dart';
 import '../../domain/entities/cycle_summary.dart';
-import 'mochi_mascot.dart';
+import '../../domain/entities/traffic_status.dart';
+import '../mochi/mochi_director.dart';
+import 'mochi_peek.dart';
 import 'status_ui.dart';
 
-/// Tarjeta principal: estado + "Disponible seguro hoy" + Mochi.
+/// Tarjeta principal: estado + "Disponible seguro hoy", con Mochi asomado encima.
 /// Debe verse sin hacer scroll ("claridad en 2 segundos").
 class HeroStatusCard extends StatelessWidget {
   final CycleSummary summary;
 
-  const HeroStatusCard({super.key, required this.summary});
+  /// Reacción de Mochi al último gasto registrado (moneda o sobresalto).
+  final ExpenseRegistered? lastExpense;
+
+  const HeroStatusCard({super.key, required this.summary, this.lastExpense});
 
   @override
   Widget build(BuildContext context) {
     final status = summary.status;
     final usage = summary.usageRatio.isFinite ? summary.usageRatio : 1.0;
 
+    // Mochi se asoma por el borde superior derecho; la tarjeta baja lo justo
+    // para que sus patitas queden apoyadas en el borde.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: MochiPeek.overhang(_mochiWidth)),
+          child: _card(status, usage),
+        ),
+        Positioned(
+          top: 0,
+          right: 12,
+          child: MochiPeek(status: status, width: _mochiWidth, lastExpense: lastExpense),
+        ),
+      ],
+    );
+  }
+
+  static const double _mochiWidth = 150;
+
+  Widget _card(TrafficStatus status, double usage) {
     return NeoCard(
       backgroundColor: status.background,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _StatusPill(label: 'Estado ${status.label}', color: status.accent),
-                    const SizedBox(height: 14),
-                    Text('Disponible seguro hoy', style: AppTextStyles.label),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        MoneyFormatter.format(summary.availableToday),
-                        style: AppTextStyles.heroAmount,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              MochiMascot(status: status, size: 84),
-            ],
+          _StatusPill(label: 'Estado ${status.label}', color: status.accent),
+          const SizedBox(height: 14),
+          Text('Disponible seguro hoy', style: AppTextStyles.label),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              MoneyFormatter.format(summary.availableToday),
+              style: AppTextStyles.heroAmount,
+            ),
           ),
           const SizedBox(height: 12),
           _UsageBar(ratio: usage, color: status.accent),
@@ -54,14 +67,17 @@ class HeroStatusCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Gastado hoy ${MoneyFormatter.format(summary.spentToday)} de '
-                '${MoneyFormatter.format(summary.todayQuota)}',
-                style: AppTextStyles.label.copyWith(
-                  color: AppColors.inkBorder,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              Flexible(
+                child: Text(
+                  'Gastado hoy ${MoneyFormatter.format(summary.spentToday)} de '
+                  '${MoneyFormatter.format(summary.todayQuota)}',
+                  style: AppTextStyles.label.copyWith(
+                    color: AppColors.inkBorder,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 summary.daysLeft == 1 ? 'Último día' : '${summary.daysLeft} días',
                 style: AppTextStyles.label.copyWith(

@@ -9,7 +9,8 @@ import '../../domain/entities/traffic_status.dart';
 import '../../domain/entities/what_if_result.dart';
 import '../providers/traffic_engine_provider.dart';
 import '../widgets/compensation_banner.dart';
-import '../widgets/mochi_mascot.dart';
+import '../widgets/mochi_mood.dart';
+import '../widgets/mochi_peek.dart';
 import '../widgets/status_ui.dart';
 
 /// Abre el simulador "¿Y si compro?" (Innovación 1).
@@ -88,7 +89,11 @@ class _WhatIfSheetState extends State<WhatIfSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-            20, 12, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+          20,
+          12,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -106,64 +111,37 @@ class _WhatIfSheetState extends State<WhatIfSheet> {
               ),
               const SizedBox(height: 16),
               Text('¿Y si compro?', style: AppTextStyles.title),
-              Text('Desliza para probar un gasto antes de pagar.',
-                  style: AppTextStyles.label),
+              Text(
+                'Desliza para probar un gasto antes de pagar.',
+                style: AppTextStyles.label,
+              ),
               const SizedBox(height: 18),
               if (result == null)
                 Text('Configura un ciclo primero.', style: AppTextStyles.body)
               else ...[
-                NeoCard(
-                  backgroundColor: result.after.status.background,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Compra hipotética', style: AppTextStyles.label),
-                          Text(MoneyFormatter.format(_amount),
-                              style: AppTextStyles.heroAmount.copyWith(fontSize: 34)),
-                        ],
+                // Mochi asomado sobre la compra: su cara cambia en vivo con el
+                // slider (Verde feliz → Amarillo preocupado → Rojo alarmado).
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: MochiPeek.overhang(_mochiWidth),
                       ),
-                      SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          activeTrackColor: AppColors.inkBorder,
-                          inactiveTrackColor: AppColors.surfaceCard,
-                          thumbColor: AppColors.inkBorder,
-                          overlayColor: Colors.transparent,
-                          trackHeight: 6,
-                        ),
-                        child: Slider(
-                          value: _amount.clamp(0.0, _max),
-                          max: _max,
-                          onChanged: _onChanged,
-                          semanticFormatterCallback: MoneyFormatter.format,
-                        ),
+                      child: _simulationCard(context, result),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 12,
+                      child: MochiPeek(
+                        status: result.after.status,
+                        width: _mochiWidth,
                       ),
-                      Row(
-                        children: [
-                          _StatusTag(result.before.status, label: 'Ahora'),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(Icons.arrow_forward_rounded,
-                                color: AppColors.inkBorder),
-                          ),
-                          _StatusTag(result.after.status, label: 'Después'),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Disponible seguro hoy quedaría en '
-                        '${MoneyFormatter.format(result.after.availableToday)}',
-                        style: AppTextStyles.body.copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
-                MochiMascot(status: result.after.status, size: 64, showPhrase: true),
+                _MochiSays(MochiMood.fromStatus(result.after.status)),
                 const SizedBox(height: 16),
                 if (result.plans.isNotEmpty && mode != null)
                   CompensationBanner(
@@ -193,6 +171,97 @@ class _WhatIfSheetState extends State<WhatIfSheet> {
       ),
     );
   }
+
+  static const double _mochiWidth = 120;
+
+  Widget _simulationCard(BuildContext context, WhatIfResult result) {
+    return NeoCard(
+      backgroundColor: result.after.status.background,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Compra hipotética', style: AppTextStyles.label),
+              Text(
+                MoneyFormatter.format(_amount),
+                style: AppTextStyles.heroAmount.copyWith(fontSize: 34),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.inkBorder,
+              inactiveTrackColor: AppColors.surfaceCard,
+              thumbColor: AppColors.inkBorder,
+              overlayColor: Colors.transparent,
+              trackHeight: 6,
+            ),
+            child: Slider(
+              value: _amount.clamp(0.0, _max),
+              max: _max,
+              onChanged: _onChanged,
+              semanticFormatterCallback: MoneyFormatter.format,
+            ),
+          ),
+          Row(
+            children: [
+              _StatusTag(result.before.status, label: 'Ahora'),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.inkBorder,
+                ),
+              ),
+              _StatusTag(result.after.status, label: 'Después'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Disponible seguro hoy quedaría en '
+            '${MoneyFormatter.format(result.after.availableToday)}',
+            style: AppTextStyles.body.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lo que opina Mochi de la compra simulada.
+class _MochiSays extends StatelessWidget {
+  final MochiMood mood;
+
+  const _MochiSays(this.mood);
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 250),
+      child: NeoCard(
+        key: ValueKey(mood),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        borderRadius: 14,
+        shadowOffset: 2,
+        child: Row(
+          children: [
+            Text('Mochi:', style: AppTextStyles.label),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(mood.phrase, style: AppTextStyles.body),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _StatusTag extends StatelessWidget {
@@ -216,7 +285,10 @@ class _StatusTag extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: AppColors.inkBorder, width: 2),
           ),
-          child: Text(status.label, style: AppTextStyles.button.copyWith(fontSize: 13)),
+          child: Text(
+            status.label,
+            style: AppTextStyles.button.copyWith(fontSize: 13),
+          ),
         ),
       ],
     );
