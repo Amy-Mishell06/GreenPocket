@@ -6,7 +6,9 @@ import 'package:uuid/uuid.dart';
 import '../../../expenses/domain/entities/expense.dart';
 import '../../../expenses/domain/repositories/i_expense_repository.dart';
 import '../../domain/entities/budget_cycle.dart';
+import '../../domain/entities/commitment.dart';
 import '../../domain/entities/compensation_mode.dart';
+import '../../domain/entities/user_profile.dart';
 import '../../domain/entities/compensation_plan.dart';
 import '../../domain/entities/cycle_summary.dart';
 import '../../domain/entities/traffic_status.dart';
@@ -45,11 +47,13 @@ class TrafficEngineProvider extends ChangeNotifier {
 
   StreamSubscription<BudgetCycle?>? _cycleSub;
   StreamSubscription<List<Expense>>? _expensesSub;
+  StreamSubscription<List<Commitment>>? _commitmentsSub;
   Timer? _midnightTimer;
 
   bool _isLoading = true;
   BudgetCycle? _cycle;
   List<Expense> _expenses = const [];
+  List<Commitment> _commitments = const [];
   CycleSummary? _summary;
   List<CompensationPlan> _plans = const [];
   bool _cycleEnded = false;
@@ -62,6 +66,18 @@ class TrafficEngineProvider extends ChangeNotifier {
   /// en él y la app invita a empezar uno nuevo.
   bool get cycleEnded => _cycleEnded;
   List<Expense> get expenses => _expenses;
+
+  /// Compromisos fijos apartados al iniciar el ciclo activo.
+  List<Commitment> get commitments => _commitments;
+
+  /// Compromiso que parece ser [text] (p. ej. "Netflix"), para avisar que ya
+  /// está apartado y no hace falta registrarlo como gasto.
+  Commitment? commitmentMatching(String text) {
+    for (final c in _commitments) {
+      if (c.matches(text)) return c;
+    }
+    return null;
+  }
   CycleSummary? get summary => _summary;
   TrafficStatus get status => _summary?.status ?? TrafficStatus.green;
 
@@ -81,7 +97,15 @@ class TrafficEngineProvider extends ChangeNotifier {
       _expensesSub?.cancel();
       _expensesSub = null;
       _expenses = const [];
+      _commitmentsSub?.cancel();
+      _commitmentsSub = null;
+      _commitments = const [];
       if (cycle != null) {
+        _commitmentsSub =
+            _budgetRepository.watchCommitments(cycle.id).listen((list) {
+          _commitments = list;
+          notifyListeners();
+        });
         _expensesSub =
             _expenseRepository.watchExpenses(cycle.id).listen((list) {
           _expenses = list;
@@ -180,14 +204,33 @@ class TrafficEngineProvider extends ChangeNotifier {
     required DateTime start,
     required DateTime end,
     required CompensationMode mode,
+    UserProfile? profile,
+    List<Commitment> commitments = const [],
   }) {
-    return _budgetRepository.startCycle(BudgetCycle(
+    final cycle = BudgetCycle(
       id: _uuid.v4(),
       budget: budget,
       startDate: start,
       endDate: end,
       mode: mode,
-    ));
+      profile: profile,
+    );
+    final reserved = commitments.fold<double>(
+      0,
+      (sum, c) => sum + c.totalFor(cycle.totalDays),
+    );
+    return _budgetRepository.startCycle(
+      BudgetCycle(
+        id: cycle.id,
+        budget: budget,
+        startDate: start,
+        endDate: end,
+        mode: mode,
+        profile: profile,
+        reserved: reserved,
+      ),
+      commitments: commitments,
+    );
   }
 
   Future<void> changeMode(CompensationMode mode) async {
@@ -201,6 +244,7 @@ class TrafficEngineProvider extends ChangeNotifier {
     _midnightTimer?.cancel();
     _cycleSub?.cancel();
     _expensesSub?.cancel();
+    _commitmentsSub?.cancel();
     super.dispose();
   }
 }

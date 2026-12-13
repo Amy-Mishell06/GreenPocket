@@ -22,6 +22,7 @@ class CycleSummary {
   /// Días que quedan, contando hoy.
   final int daysLeft;
 
+  /// Lo que se puede gastar en el ciclo: presupuesto menos compromisos.
   final double budget;
 
   const CycleSummary({

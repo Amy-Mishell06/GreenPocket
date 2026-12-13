@@ -44,7 +44,7 @@ class EvaluateTrafficStatus {
     final quota = _positive(planned - cut);
 
     final status = _status(
-      budget: cycle.budget,
+      budget: cycle.spendable,
       totalSpent: spentBeforeToday + spentToday,
       spentToday: spentToday,
       quota: quota,
@@ -60,7 +60,7 @@ class EvaluateTrafficStatus {
       baseSavings: baseSavings,
       deficit: deficit,
       daysLeft: daysLeft,
-      budget: cycle.budget,
+      budget: cycle.spendable,
     );
   }
 
