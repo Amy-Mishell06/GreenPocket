@@ -1,4 +1,4 @@
-// PENDIENTE (Carlos): sincronización con Supabase. Ver docs/04_PENDIENTE_SUPABASE.md
+// PENDIENTE (Carlos): sincronización con Supabase. Ver docs/04_SUPABASE.md
 //
 // Este contrato define lo que el SyncWorker necesita del lado remoto.
 // La app funciona 100 % offline sin implementarlo (ADR-001): Drift es la
