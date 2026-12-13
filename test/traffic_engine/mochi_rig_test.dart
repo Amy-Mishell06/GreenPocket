@@ -41,6 +41,7 @@ void main() {
     final paths = namedPaths();
     final used = [
       ...MochiRig.paws,
+      ...MochiRig.arms,
       ...MochiRig.stars,
       ...MochiRig.props,
       ...MochiRig.happyFace,

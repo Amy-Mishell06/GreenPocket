@@ -121,6 +121,12 @@ abstract final class MochiRig {
     ['pata_der'],
     ['pata_izq'],
   ];
+  /// Brazos: unen cada patita con el cuerpo (detrás de la tarjeta). Van con
+  /// la cabeza, recortados en el borde, para que salgan desde atrás.
+  static const arms = [
+    ['brazo_der'],
+    ['brazo_izq'],
+  ];
   static const stars = [
     ['estrella_espiral'],
     ['estrellas_izq'],
@@ -176,6 +182,7 @@ class _MochiPeekState extends State<MochiPeek>
     values: [
       for (final path in [
         ['cabeza'],
+        ...MochiRig.arms,
         ...MochiRig.stars,
         ...MochiRig.props,
       ])
