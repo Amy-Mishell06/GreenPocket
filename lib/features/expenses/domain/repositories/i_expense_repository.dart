@@ -1,0 +1,14 @@
+import '../entities/expense.dart';
+
+abstract class IExpenseRepository {
+  /// Gastos del ciclo, del más reciente al más antiguo.
+  Stream<List<Expense>> watchExpenses(String cycleId);
+
+  Future<void> addExpense(Expense expense);
+
+  /// Borrado lógico (para poder sincronizarlo después).
+  Future<void> deleteExpense(String id);
+
+  /// Gastos que rompieron el margen y tienen ubicación.
+  Future<List<Expense>> getMarginBreakersWithLocation();
+}
