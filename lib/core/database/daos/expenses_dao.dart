@@ -1,0 +1,55 @@
+import 'package:drift/drift.dart';
+
+import '../app_database.dart';
+import '../tables.dart';
+
+part 'expenses_dao.g.dart';
+
+@DriftAccessor(tables: [Expenses])
+class ExpensesDao extends DatabaseAccessor<AppDatabase>
+    with _$ExpensesDaoMixin {
+  ExpensesDao(super.attachedDatabase);
+
+  /// Gastos del ciclo (sin borrados), del más reciente al más antiguo.
+  Stream<List<ExpenseRow>> watchByCycle(String cycleId) {
+    final query = select(expenses)
+      ..where((e) => e.cycleId.equals(cycleId) & e.deletedAt.isNull())
+      ..orderBy([(e) => OrderingTerm.desc(e.spentAt)]);
+    return query.watch();
+  }
+
+  Future<void> insertExpense(ExpensesCompanion expense) =>
+      into(expenses).insert(expense);
+
+  /// Borrado lógico: se conserva la fila para poder sincronizar el borrado.
+  Future<void> softDelete(String id) {
+    final now = DateTime.now();
+    return (update(expenses)..where((e) => e.id.equals(id))).write(
+      ExpensesCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+        isSynced: const Value(false),
+      ),
+    );
+  }
+
+  /// Gastos que rompieron el margen y tienen ubicación (Zonas de Fuga).
+  Future<List<ExpenseRow>> getMarginBreakersWithLocation() {
+    return (select(expenses)
+          ..where((e) =>
+              e.brokeMargin.equals(true) &
+              e.latitude.isNotNull() &
+              e.longitude.isNotNull() &
+              e.deletedAt.isNull()))
+        .get();
+  }
+
+  // ---- Para la sincronización con Supabase (pendiente, ver docs/04) ----
+
+  Future<List<ExpenseRow>> getUnsynced() =>
+      (select(expenses)..where((e) => e.isSynced.equals(false))).get();
+
+  Future<void> markSynced(List<String> ids) =>
+      (update(expenses)..where((e) => e.id.isIn(ids)))
+          .write(const ExpensesCompanion(isSynced: Value(true)));
+}
