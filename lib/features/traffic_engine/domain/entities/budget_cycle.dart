@@ -1,0 +1,65 @@
+import 'compensation_mode.dart';
+
+/// Ciclo de presupuesto. Las fechas se tratan como días completos.
+class BudgetCycle {
+  final String id;
+  final double budget;
+  final DateTime startDate;
+  final DateTime endDate;
+  final CompensationMode mode;
+
+  const BudgetCycle({
+    required this.id,
+    required this.budget,
+    required this.startDate,
+    required this.endDate,
+    this.mode = CompensationMode.soft,
+  });
+
+  BudgetCycle copyWith({CompensationMode? mode}) => BudgetCycle(
+        id: id,
+        budget: budget,
+        startDate: startDate,
+        endDate: endDate,
+        mode: mode ?? this.mode,
+      );
+
+  /// Días totales del ciclo (inicio y fin incluidos).
+  int get totalDays => _daysBetween(startDate, endDate) + 1;
+
+  /// Presupuesto planificado por día si se gastara parejo.
+  double get plannedDaily => budget / totalDays;
+
+  /// Días completos que ya pasaron antes de [today] (0 el primer día).
+  int elapsedDaysBefore(DateTime today) =>
+      _daysBetween(startDate, today).clamp(0, totalDays - 1);
+
+  /// Días que quedan contando [today] (mínimo 1).
+  int daysLeftIncluding(DateTime today) => totalDays - elapsedDaysBefore(today);
+
+  /// Sábados y domingos desde [from] (incluido) hasta el fin del ciclo.
+  int weekendDaysFrom(DateTime from) {
+    var count = 0;
+    var day = dateOnly(from);
+    final end = dateOnly(endDate);
+    while (!day.isAfter(end)) {
+      if (isWeekend(day)) count++;
+      day = DateTime.utc(day.year, day.month, day.day + 1);
+    }
+    return count;
+  }
+
+  bool contains(DateTime moment) {
+    final d = dateOnly(moment);
+    return !d.isBefore(dateOnly(startDate)) && !d.isAfter(dateOnly(endDate));
+  }
+
+  static bool isWeekend(DateTime d) =>
+      d.weekday == DateTime.saturday || d.weekday == DateTime.sunday;
+
+  /// Fecha sin hora, en UTC para que el conteo de días sea exacto.
+  static DateTime dateOnly(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+
+  static int _daysBetween(DateTime a, DateTime b) =>
+      dateOnly(b).difference(dateOnly(a)).inDays;
+}
