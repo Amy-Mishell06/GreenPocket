@@ -104,3 +104,45 @@ login la app sigue abriendo sin internet.
 **Verificación:** registrarse en la app → el correo llega con el remitente de Brevo
 (*Transactional → Logs* = *Delivered*) → al tocar "Activar mi cuenta" en el celular se
 abre GreenPocket con la sesión iniciada.
+
+## 6. Estadísticas anónimas por zona (C13 / A9)
+
+Migración: `supabase/migrations/20261215130000_zone_spending_stats.sql`.
+
+La tabla `zone_spending_reports` guarda **solo totales**, sin `user_id`. Nadie la lee
+ni escribe directamente (RLS sin políticas y sin permisos). Se usa a través de dos
+funciones RPC, solo con sesión iniciada:
+
+**Enviar** (lado de la app, A9) — después de pedir consentimiento:
+
+```dart
+await supabase.rpc('submit_zone_totals', params: {
+  'reports': [
+    {
+      'zone_lat': -0.18,          // latitud redondeada a 2 decimales (~1,1 km)
+      'zone_lng': -78.48,
+      'week_start': '2026-12-14', // lunes de la semana
+      'category': 'food',         // clave de ExpenseCategory
+      'amount_cents': 1250,       // total de gastos (no ingresos) de esa semana
+      'expense_count': 3,
+    },
+  ],
+});
+```
+
+- Hasta 200 filas por llamada; semanas de las últimas 8, nunca futuras.
+- Reenviar la misma zona, semana y categoría **reemplaza** el total (no lo suma).
+- El servidor guarda un hash del usuario con una sal secreta y la semana: sirve
+  para contar personas distintas, pero no se puede saber quién es ni unir semanas.
+
+**Leer:**
+
+```dart
+final rows = await supabase.rpc('zone_stats', params: {
+  'min_lat': -0.30, 'min_lng': -78.60, 'max_lat': -0.05, 'max_lng': -78.40,
+  'weeks': 4, // 1 a 8
+});
+// zone_lat, zone_lng, category, people, total_cents, avg_cents_per_person
+```
+
+Una zona solo aparece si la reportaron **3 personas o más**.
