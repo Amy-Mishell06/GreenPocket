@@ -146,3 +146,8 @@ final rows = await supabase.rpc('zone_stats', params: {
 ```
 
 Una zona solo aparece si la reportaron **3 personas o más**.
+
+**Lado de la app** (`lib/features/zone_stats/`): `BuildZoneTotals` agrupa los gastos con
+ubicación (sin ingresos) de las últimas 8 semanas; `ZoneShareProvider` envía solo si la
+persona aceptó en la tarjeta "Gasto por zona, anónimo" de la pestaña Reporte y tiene
+sesión, como mucho una vez al día (al abrir o volver a la app).

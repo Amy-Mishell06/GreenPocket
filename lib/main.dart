@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:green_pocket/core/database/app_database.dart';
@@ -21,6 +22,8 @@ import 'package:green_pocket/features/expenses/presentation/providers/expenses_p
 import 'package:green_pocket/features/splash/presentation/splash_screen.dart';
 import 'package:green_pocket/features/stats/presentation/providers/stats_provider.dart';
 import 'package:green_pocket/features/traffic_engine/data/repositories/budget_repository_impl.dart';
+import 'package:green_pocket/features/zone_stats/data/supabase_zone_stats_sender.dart';
+import 'package:green_pocket/features/zone_stats/presentation/zone_share_provider.dart';
 import 'package:green_pocket/features/traffic_engine/presentation/providers/traffic_engine_provider.dart';
 import 'package:green_pocket/features/traffic_engine/presentation/screens/dashboard_screen.dart';
 
@@ -40,7 +43,8 @@ Future<void> main() async {
   final db = AppDatabase();
 
   // C12: tema claro u oscuro guardado; la paleta se activa antes del splash.
-  final themeController = await ThemeController.load();
+  final prefs = await SharedPreferences.getInstance();
+  final themeController = await ThemeController.load(prefs: prefs);
   themeController.applyPalette();
 
   // A8: cada cuenta ve solo sus datos. Lo registrado sin cuenta pasa a la
@@ -75,6 +79,15 @@ Future<void> main() async {
             budgetRepository: budgetRepository,
             expenseRepository: expenseRepository,
           )..init(),
+        ),
+        // A9: estadísticas anónimas por zona, solo con permiso y sesión.
+        ChangeNotifierProvider<ZoneShareProvider>(
+          create: (context) => ZoneShareProvider(
+            expenseRepository: expenseRepository,
+            sender: SupabaseZoneStatsSender(Supabase.instance.client),
+            isSignedIn: () => context.read<AuthProvider>().isSignedIn,
+            prefs: prefs,
+          ),
         ),
         ChangeNotifierProvider<StatsProvider>(
           create: (context) => StatsProvider(

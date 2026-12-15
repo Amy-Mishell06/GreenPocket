@@ -13,6 +13,7 @@ import '../../../traffic_engine/presentation/widgets/mochi_mood.dart';
 import '../../../traffic_engine/presentation/widgets/mochi_peek.dart';
 import '../../domain/weekly_report.dart';
 import '../providers/stats_provider.dart';
+import '../../../zone_stats/presentation/zone_share_card.dart';
 
 /// Pestaña "Reporte" (C11): el informe del detective Mochi, el gasto de
 /// cada semana y el detalle por categoría de la semana elegida.
@@ -72,6 +73,8 @@ class _WeeklyReportViewState extends State<WeeklyReportView> {
             isCurrent: selected == report.weeks.length - 1,
           ),
         ),
+        const SizedBox(height: 16),
+        const FadeSlideIn(index: 3, child: ZoneShareCard()),
       ],
     );
   }

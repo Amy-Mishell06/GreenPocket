@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:green_pocket/features/auth/domain/entities/auth_user.dart';
+import 'package:green_pocket/features/auth/domain/repositories/i_auth_repository.dart';
+import 'package:green_pocket/features/auth/presentation/providers/auth_provider.dart';
+import 'package:green_pocket/features/zone_stats/domain/zone_total.dart';
+import 'package:green_pocket/features/zone_stats/presentation/zone_share_provider.dart';
 import 'package:green_pocket/core/constants/expense_categories.dart';
 import 'package:green_pocket/features/expenses/domain/entities/expense.dart';
 import 'package:green_pocket/features/expenses/domain/repositories/i_expense_repository.dart';
@@ -52,9 +58,20 @@ void main() {
     addTearDown(tester.view.reset);
 
     final expenses = _FakeExpenses(movements);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider(_NoAuth())),
+          ChangeNotifierProvider(
+            create: (_) => ZoneShareProvider(
+              expenseRepository: expenses,
+              sender: _NoSender(),
+              isSignedIn: () => false,
+              prefs: prefs,
+            ),
+          ),
           ChangeNotifierProvider(
             create: (_) => TrafficEngineProvider(
               budgetRepository: _FakeBudgets(cycle),
@@ -93,6 +110,11 @@ void main() {
     expect(find.textContaining('Semana del 7 dic al 13 dic'), findsOneWidget);
     expect(find.text('Ocio'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    // A9.2: sin sesión no se puede activar el envío por zona.
+    await tester.scrollUntilVisible(find.text('Gasto por zona, anónimo'), 200);
+    expect(find.text('Inicia sesión para poder compartir.'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
 
     // Desmonta los providers para que no queden temporizadores.
     await tester.pumpWidget(const SizedBox());
@@ -144,4 +166,32 @@ class _FakeExpenses implements IExpenseRepository {
   @override
   Future<List<Expense>> getMarginBreakersWithLocation({DateTime? since}) async =>
       const [];
+}
+
+class _NoAuth implements IAuthRepository {
+  @override
+  AuthUser? get currentUser => null;
+
+  @override
+  Stream<AuthUser?> watchUser() => const Stream.empty();
+
+  @override
+  Future<void> signInWithEmail({required String email, required String password}) async {}
+
+  @override
+  Future<bool> signUpWithEmail({required String email, required String password}) async => false;
+
+  @override
+  Future<void> resendConfirmation(String email) async {}
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> signOut() async {}
+}
+
+class _NoSender implements IZoneStatsSender {
+  @override
+  Future<int> submit(List<ZoneTotal> totals) async => 0;
 }

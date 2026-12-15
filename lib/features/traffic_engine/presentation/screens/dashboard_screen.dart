@@ -17,6 +17,7 @@ import '../../../expenses/presentation/screens/add_expense_sheet.dart';
 import '../../../expenses/presentation/widgets/expense_tile.dart';
 import '../../../expenses/presentation/widgets/leak_zone_banner.dart';
 import '../../../stats/presentation/widgets/weekly_report_view.dart';
+import '../../../zone_stats/presentation/zone_share_provider.dart';
 import '../../data/datasources/shake_detector.dart';
 import '../../domain/entities/compensation_mode.dart';
 import '../../domain/entities/compensation_plan.dart';
@@ -53,7 +54,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     _shake.start();
     // Alerta preventiva de Zona de Fuga al abrir la app.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<ExpensesProvider>().locate();
+      if (!mounted) return;
+      context.read<ExpensesProvider>().locate();
+      context.read<ZoneShareProvider>().syncIfDue();
     });
   }
 
@@ -61,6 +64,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       context.read<TrafficEngineProvider>().refreshDay();
+      context.read<ZoneShareProvider>().syncIfDue();
       _shake.start();
     } else if (state == AppLifecycleState.paused) {
       _shake.stop(); // no gastar batería en segundo plano
