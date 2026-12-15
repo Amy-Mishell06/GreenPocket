@@ -13,10 +13,15 @@ class CompensationPlan {
   /// Cuántos días dura el recorte.
   final int daysAffected;
 
+  /// Cuánto queda para gastar en cada uno de esos días
+  /// (cuota diaria planificada menos el recorte, nunca negativo).
+  final double dailyAllowance;
+
   const CompensationPlan({
     required this.mode,
     required this.deficit,
     required this.dailyCut,
     required this.daysAffected,
+    required this.dailyAllowance,
   });
 }

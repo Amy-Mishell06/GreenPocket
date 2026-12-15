@@ -72,12 +72,17 @@ class _PlanRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? AppColors.surfaceCard : AppColors.statusYellowBg,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.inkBorder, width: selected ? 2.4 : 1.4),
+            border: Border.all(
+              color: AppColors.inkBorder,
+              width: selected ? 2.4 : 1.4,
+            ),
           ),
           child: Row(
             children: [
               Icon(
-                selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
                 color: AppColors.inkBorder,
                 size: 20,
               ),
@@ -86,7 +91,10 @@ class _PlanRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Modo ${plan.mode.label}', style: AppTextStyles.button),
+                    Text(
+                      'Modo ${plan.mode.label}',
+                      style: AppTextStyles.button,
+                    ),
                     Text(plan.mode.description, style: AppTextStyles.label),
                   ],
                 ),
@@ -95,9 +103,18 @@ class _PlanRow extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('-${MoneyFormatter.format(plan.dailyCut)}/día',
-                      style: AppTextStyles.amount.copyWith(fontSize: 15)),
-                  Text(days, style: AppTextStyles.label),
+                  // A1: lo que queda para gastar cada día, en grande.
+                  Text(
+                    '${MoneyFormatter.format(plan.dailyAllowance)}/día',
+                    style: AppTextStyles.amount.copyWith(fontSize: 15),
+                  ),
+                  Text('para gastar · $days', style: AppTextStyles.label),
+                  Text(
+                    '-${MoneyFormatter.format(plan.dailyCut)} de tu cuota',
+                    style: AppTextStyles.label.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ],
               ),
             ],

@@ -22,12 +22,19 @@ class CalculateRecovery {
     final daysAfterToday = summary.daysLeft - 1;
     if (deficit <= 0.004 || daysAfterToday <= 0) return const [];
 
+    // Lo que queda para gastar cada día del recorte (A1).
+    double allowance(double cut) {
+      final left = cycle.plannedDaily - cut;
+      return left > 0 ? left : 0;
+    }
+
     final plans = <CompensationPlan>[
       CompensationPlan(
         mode: CompensationMode.soft,
         deficit: deficit,
         dailyCut: deficit / daysAfterToday,
         daysAffected: daysAfterToday,
+        dailyAllowance: allowance(deficit / daysAfterToday),
       ),
     ];
 
@@ -39,6 +46,7 @@ class CalculateRecovery {
       deficit: deficit,
       dailyCut: deficit / expressDays,
       daysAffected: expressDays,
+      dailyAllowance: allowance(deficit / expressDays),
     ));
 
     final tomorrow = DateTime.utc(today.year, today.month, today.day + 1);
@@ -49,6 +57,7 @@ class CalculateRecovery {
         deficit: deficit,
         dailyCut: deficit / weekendDays,
         daysAffected: weekendDays,
+        dailyAllowance: allowance(deficit / weekendDays),
       ));
     }
 

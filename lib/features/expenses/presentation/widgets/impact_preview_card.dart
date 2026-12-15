@@ -65,8 +65,9 @@ class ImpactPreviewCard extends StatelessWidget {
           ),
           if (plan != null)
             Text(
-              'Compensación sugerida: -${MoneyFormatter.format(plan.dailyCut)}/día '
-              'por ${plan.daysAffected} días.',
+              'Compensación sugerida: podrás gastar '
+              '${MoneyFormatter.format(plan.dailyAllowance)}/día por ${plan.daysAffected} días '
+              '(-${MoneyFormatter.format(plan.dailyCut)}/día).',
               style: AppTextStyles.label.copyWith(
                 color: AppColors.inkBorder,
                 fontFeatures: const [FontFeature.tabularFigures()],
