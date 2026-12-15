@@ -1,4 +1,7 @@
+import 'package:drift/drift.dart';
+
 import '../../../../core/database/daos/cycles_dao.dart';
+import '../../../../core/session/owner_scope.dart';
 import '../../domain/entities/budget_cycle.dart';
 import '../../domain/entities/commitment.dart';
 import '../../domain/entities/compensation_mode.dart';
@@ -6,21 +9,30 @@ import '../../domain/repositories/i_budget_repository.dart';
 import '../models/cycle_model.dart';
 
 /// Implementación local (Drift). El DAO actúa como BudgetLocalDataSource.
+/// Solo lee y guarda ciclos de la cuenta con sesión ([OwnerScope], A8).
 class BudgetRepositoryImpl implements IBudgetRepository {
   final CyclesDao _dao;
+  final OwnerScope _scope;
 
-  BudgetRepositoryImpl(this._dao);
-
-  @override
-  Stream<BudgetCycle?> watchActiveCycle() =>
-      _dao.watchActiveCycle().map((row) => row?.toEntity());
+  BudgetRepositoryImpl(this._dao, {OwnerScope? scope})
+    : _scope = scope ?? OwnerScope();
 
   @override
-  Future<void> startCycle(BudgetCycle cycle, {List<Commitment> commitments = const []}) =>
-      _dao.startNewCycle(
-        cycle.toCompanion(),
-        [for (final c in commitments) c.toCompanion(cycle.id)],
-      );
+  Stream<BudgetCycle?> watchActiveCycle() => _scope.watch(
+    (ownerId) => _dao
+        .watchActiveCycle(ownerId: ownerId)
+        .map((row) => row?.toEntity()),
+  );
+
+  @override
+  Future<void> startCycle(BudgetCycle cycle, {List<Commitment> commitments = const []}) {
+    final ownerId = _scope.ownerId;
+    return _dao.startNewCycle(
+      cycle.toCompanion().copyWith(ownerId: Value(ownerId)),
+      [for (final c in commitments) c.toCompanion(cycle.id)],
+      ownerId,
+    );
+  }
 
   @override
   Stream<List<Commitment>> watchCommitments(String cycleId) => _dao

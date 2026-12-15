@@ -4,24 +4,37 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/constants/traffic_thresholds.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/database/daos/leak_zones_dao.dart';
+import '../../../../core/session/owner_scope.dart';
 import '../../../../core/utils/geo_utils.dart';
 import '../../domain/entities/leak_zone.dart';
 import '../../domain/repositories/i_leak_zone_repository.dart';
 import '../models/leak_zone_model.dart';
 
+/// Zonas de Fuga de la cuenta con sesión ([OwnerScope], A8).
 class LeakZoneRepositoryImpl implements ILeakZoneRepository {
   final LeakZonesDao _dao;
   final Uuid _uuid;
+  final OwnerScope _scope;
 
-  LeakZoneRepositoryImpl(this._dao, {Uuid uuid = const Uuid()}) : _uuid = uuid;
+  LeakZoneRepositoryImpl(
+    this._dao, {
+    Uuid uuid = const Uuid(),
+    OwnerScope? scope,
+  }) : _uuid = uuid,
+       _scope = scope ?? OwnerScope();
 
   @override
-  Stream<List<LeakZone>> watchZones() =>
-      _dao.watchAll().map((rows) => rows.map((r) => r.toEntity()).toList());
+  Stream<List<LeakZone>> watchZones() => _scope.watch(
+    (ownerId) => _dao
+        .watchAll(ownerId: ownerId)
+        .map((rows) => rows.map((r) => r.toEntity()).toList()),
+  );
 
   @override
   Future<List<LeakZone>> getZones() async =>
-      (await _dao.getAll()).map((r) => r.toEntity()).toList();
+      (await _dao.getAll(ownerId: _scope.ownerId))
+          .map((r) => r.toEntity())
+          .toList();
 
   @override
   Future<LeakZone> createZone(GeoPoint center, int hitCount) async {
@@ -44,6 +57,7 @@ class LeakZoneRepositoryImpl implements ILeakZoneRepository {
       createdAt: Value(now),
       updatedAt: Value(now),
       isSynced: const Value(false),
+      ownerId: Value(_scope.ownerId),
     ));
     return zone;
   }

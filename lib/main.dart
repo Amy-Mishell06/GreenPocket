@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:green_pocket/core/database/app_database.dart';
 import 'package:green_pocket/core/design_system/design_system.dart';
 import 'package:green_pocket/core/network/supabase_config.dart';
+import 'package:green_pocket/core/session/owner_scope.dart';
+import 'package:green_pocket/core/session/owner_session.dart';
 import 'package:green_pocket/features/auth/data/repositories/supabase_auth_repository.dart';
 import 'package:green_pocket/features/auth/presentation/providers/auth_provider.dart';
 import 'package:green_pocket/features/cycle_plan/presentation/screens/cycle_setup_screen.dart';
@@ -34,9 +36,24 @@ Future<void> main() async {
   // Capa de datos: Drift es la única fuente de verdad (ADR-001).
   // PENDIENTE (Carlos): SyncWorker hacia Supabase (docs/04_SUPABASE.md).
   final db = AppDatabase();
-  final budgetRepository = BudgetRepositoryImpl(db.cyclesDao);
-  final expenseRepository = ExpenseRepositoryImpl(db.expensesDao);
-  final leakZoneRepository = LeakZoneRepositoryImpl(db.leakZonesDao);
+
+  // A8: cada cuenta ve solo sus datos. Lo registrado sin cuenta pasa a la
+  // cuenta al iniciar sesión.
+  final ownerScope = OwnerScope();
+  await OwnerSession(
+    scope: ownerScope,
+    claimGuestData: db.claimGuestData,
+  ).start(
+    initial: authRepository.currentUser?.id,
+    changes: authRepository.watchUser().map((user) => user?.id),
+  );
+
+  final budgetRepository = BudgetRepositoryImpl(db.cyclesDao, scope: ownerScope);
+  final expenseRepository = ExpenseRepositoryImpl(db.expensesDao, scope: ownerScope);
+  final leakZoneRepository = LeakZoneRepositoryImpl(
+    db.leakZonesDao,
+    scope: ownerScope,
+  );
 
   runApp(
     MultiProvider(
