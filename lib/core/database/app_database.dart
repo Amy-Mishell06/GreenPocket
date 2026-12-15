@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'greenpocket'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,19 +48,45 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(budgetCycles, budgetCycles.leftoverMode);
       }
       // v7: frecuencia de cada compromiso fijo (C9) y meta de ahorro (A7).
-      if (from < 7) {
-        await m.addColumn(cycleCommitments, cycleCommitments.frequency);
-        await m.addColumn(cycleCommitments, cycleCommitments.timesPerWeek);
-        await customStatement(
-          "UPDATE cycle_commitments SET frequency = 'daily' WHERE is_daily = 1",
-        );
-        await m.addColumn(budgetCycles, budgetCycles.savingsGoalCents);
-      }
+      // v8: reparación. Hubo otra versión 7 local (A7.2, sin subir) que solo
+      // agregaba la meta de ahorro; un teléfono que la corrió queda en 7 sin
+      // las columnas de frecuencia. Aquí se agregan solo las que falten.
+      if (from < 8) await _ensureV7Columns(m);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Columnas de la versión 7 (C9 y A7). Agrega solo las que no existan, así
+  /// sirve tanto desde versiones viejas como desde una versión 7 distinta.
+  Future<void> _ensureV7Columns(Migrator m) async {
+    final addedFrequency = await _addIfMissing(
+      m,
+      cycleCommitments,
+      cycleCommitments.frequency,
+    );
+    await _addIfMissing(m, cycleCommitments, cycleCommitments.timesPerWeek);
+    if (addedFrequency) {
+      await customStatement(
+        "UPDATE cycle_commitments SET frequency = 'daily' WHERE is_daily = 1",
+      );
+    }
+    await _addIfMissing(m, budgetCycles, budgetCycles.savingsGoalCents);
+  }
+
+  Future<bool> _addIfMissing(
+    Migrator m,
+    TableInfo<Table, dynamic> table,
+    GeneratedColumn<Object> column,
+  ) async {
+    final info = await customSelect(
+      'PRAGMA table_info(${table.actualTableName})',
+    ).get();
+    if (info.any((r) => r.read<String>('name') == column.name)) return false;
+    await m.addColumn(table, column);
+    return true;
+  }
 
   /// A8: al iniciar sesión, lo que se creó sin cuenta pasa a [ownerId].
   /// Así no se pierde lo registrado antes de iniciar sesión.
