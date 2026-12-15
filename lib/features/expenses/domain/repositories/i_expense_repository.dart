@@ -9,6 +9,9 @@ abstract class IExpenseRepository {
   /// Borrado lógico (para poder sincronizarlo después).
   Future<void> deleteExpense(String id);
 
+  /// Revierte [deleteExpense].
+  Future<void> restoreExpense(String id);
+
   /// Gastos que rompieron el margen y tienen ubicación.
   Future<List<Expense>> getMarginBreakersWithLocation();
 }

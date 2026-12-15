@@ -10,12 +10,16 @@ class NeoButton extends StatefulWidget {
   final Color backgroundColor;
   final IconData? icon;
 
+  /// Alternativa a [icon] para logos (p. ej. el de Google en SVG).
+  final Widget? leading;
+
   const NeoButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.backgroundColor = AppColors.statusGreenAccent,
     this.icon,
+    this.leading,
   });
 
   @override
@@ -68,11 +72,20 @@ class _NeoButtonState extends State<NeoButton> {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (widget.icon != null) ...[
+                if (widget.leading != null) ...[
+                  SizedBox.square(dimension: 20, child: widget.leading),
+                  const SizedBox(width: 10),
+                ] else if (widget.icon != null) ...[
                   Icon(widget.icon, size: 20, color: AppColors.inkBorder),
                   const SizedBox(width: 8),
                 ],
-                Text(widget.label, style: AppTextStyles.button),
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    style: AppTextStyles.button,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),

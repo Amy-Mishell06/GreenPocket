@@ -5,7 +5,7 @@ import '../tables.dart';
 
 part 'cycles_dao.g.dart';
 
-@DriftAccessor(tables: [BudgetCycles])
+@DriftAccessor(tables: [BudgetCycles, CycleCommitments])
 class CyclesDao extends DatabaseAccessor<AppDatabase> with _$CyclesDaoMixin {
   CyclesDao(super.attachedDatabase);
 
@@ -18,8 +18,20 @@ class CyclesDao extends DatabaseAccessor<AppDatabase> with _$CyclesDaoMixin {
     return query.watchSingleOrNull();
   }
 
-  /// Desactiva los ciclos anteriores y guarda el nuevo como activo.
-  Future<void> startNewCycle(BudgetCyclesCompanion cycle) {
+  /// Compromisos vigentes de un ciclo, del más caro al más barato.
+  Stream<List<CommitmentRow>> watchCommitments(String cycleId) {
+    final query = select(cycleCommitments)
+      ..where((c) => c.cycleId.equals(cycleId) & c.deletedAt.isNull())
+      ..orderBy([(c) => OrderingTerm.desc(c.amountCents)]);
+    return query.watch();
+  }
+
+  /// Desactiva los ciclos anteriores y guarda el nuevo como activo, junto
+  /// con sus compromisos.
+  Future<void> startNewCycle(
+    BudgetCyclesCompanion cycle, [
+    List<CycleCommitmentsCompanion> commitments = const [],
+  ]) {
     return transaction(() async {
       await (update(budgetCycles)..where((c) => c.isActive.equals(true))).write(
         BudgetCyclesCompanion(
@@ -29,6 +41,7 @@ class CyclesDao extends DatabaseAccessor<AppDatabase> with _$CyclesDaoMixin {
         ),
       );
       await into(budgetCycles).insertOnConflictUpdate(cycle);
+      await batch((b) => b.insertAll(cycleCommitments, commitments));
     });
   }
 

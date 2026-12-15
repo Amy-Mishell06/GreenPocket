@@ -11,6 +11,24 @@ mixin SyncColumns on Table {
   BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
 }
 
+/// Compromiso fijo de un ciclo (suscripción, pasaje…), apartado al iniciar (v3).
+@DataClassName('CommitmentRow')
+class CycleCommitments extends Table with SyncColumns {
+  TextColumn get id => text()();
+  TextColumn get cycleId => text().references(BudgetCycles, #id)();
+  TextColumn get title => text()();
+
+  /// Monto del ciclo, o por día si [isDaily], en centavos.
+  IntColumn get amountCents => integer()();
+  BoolColumn get isDaily => boolean().withDefault(const Constant(false))();
+
+  /// Ícono del catálogo (spotify, netflix, bus…); null = genérico.
+  TextColumn get iconKey => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Ciclo de presupuesto (semanal, quincenal o mensual).
 @DataClassName('CycleRow')
 class BudgetCycles extends Table with SyncColumns {
@@ -25,6 +43,14 @@ class BudgetCycles extends Table with SyncColumns {
   /// soft | express | weekend (ver CompensationMode).
   TextColumn get compensationMode =>
       text().withDefault(const Constant('soft'))();
+
+  /// student | professional | freelance (ver UserProfile). Null en ciclos
+  /// creados antes de la versión 2 del esquema.
+  TextColumn get profile => text().nullable()();
+
+  /// Total apartado para compromisos fijos, en centavos (v3). Se calcula al
+  /// crear el ciclo a partir de [CycleCommitments].
+  IntColumn get reservedCents => integer().withDefault(const Constant(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
 
   @override

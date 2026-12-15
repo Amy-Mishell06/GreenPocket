@@ -6,7 +6,9 @@ import '../../../../core/design_system/design_system.dart';
 import '../../../../core/utils/expense_text_parser.dart';
 import '../../../../core/utils/geo_utils.dart';
 import '../../../../core/utils/money_formatter.dart';
+import '../../../traffic_engine/domain/entities/commitment.dart';
 import '../../../traffic_engine/presentation/providers/traffic_engine_provider.dart';
+import '../../../traffic_engine/presentation/widgets/commitment_icon.dart';
 import '../../data/datasources/receipt_ocr_data_source.dart';
 import '../../data/datasources/speech_data_source.dart';
 import '../../domain/entities/expense.dart';
@@ -105,18 +107,23 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       _hint = 'Escuchando… di algo como "Café 2.75".';
     });
 
-    await _speech.listen((text, isFinal) {
-      if (!mounted) return;
-      final parsed = _parser.parse(text);
-      setState(() {
-        _hint = '"$text"';
-        if (parsed.hasAmount) _amountCtrl.text = parsed.amount!.toStringAsFixed(2);
-        _descCtrl.text = parsed.description;
-        _category = parsed.category;
-        _source = ExpenseSource.voice;
-        if (isFinal) _listening = false;
-      });
-    });
+    await _speech.listen(
+      (text, isFinal) {
+        if (!mounted || text.trim().isEmpty) return;
+        final parsed = _parser.parse(text);
+        setState(() {
+          _hint = '"$text"';
+          if (parsed.hasAmount) _amountCtrl.text = parsed.amount!.toStringAsFixed(2);
+          _descCtrl.text = parsed.description;
+          _category = parsed.category;
+          _source = ExpenseSource.voice;
+        });
+      },
+      // Termina por resultado final, silencio o error: el botón vuelve a "Dictar".
+      onDone: () {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
   }
 
   // ------------------------------------------------------------- OCR
@@ -174,7 +181,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _hint = 'No se pudo guardar: $e';
+          _hint = e is StateError ? e.message : 'No se pudo guardar el gasto. Inténtalo de nuevo.';
         });
       }
       return;
@@ -257,6 +264,25 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 label: 'Descripción (opcional)',
                 hint: 'Almuerzo, bus, copias…',
               ),
+              // Si el gasto parece un compromiso fijo, avisar que ya se apartó.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _descCtrl,
+                builder: (context, value, _) {
+                  final match = context
+                      .read<TrafficEngineProvider>()
+                      .commitmentMatching(value.text);
+                  return AnimatedSize(
+                    duration: NeoMotion.of(context, NeoMotion.medium),
+                    curve: Curves.easeOutCubic,
+                    child: match == null
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: _ReservedNotice(commitment: match),
+                          ),
+                  );
+                },
+              ),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
@@ -306,6 +332,35 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+/// Aviso: este gasto ya está apartado como compromiso fijo del ciclo.
+class _ReservedNotice extends StatelessWidget {
+  final Commitment commitment;
+
+  const _ReservedNotice({required this.commitment});
+
+  @override
+  Widget build(BuildContext context) {
+    return NeoCard(
+      backgroundColor: AppColors.savingsPurple,
+      padding: const EdgeInsets.all(12),
+      borderRadius: 16,
+      shadowOffset: 2,
+      child: Row(
+        children: [
+          CommitmentIcon(iconKey: commitment.iconKey, size: 32),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${commitment.title} ya está apartado en tus compromisos fijos. '
+              'Si lo registras, se contará dos veces.',
+              style: AppTextStyles.body,
+            ),
+          ),
+        ],
       ),
     );
   }

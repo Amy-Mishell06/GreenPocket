@@ -20,18 +20,21 @@ class SimulateWhatIf {
     required double spentToday,
     required double amount,
     required DateTime today,
+    Map<DateTime, double> spentByDay = const {},
   }) {
     final before = _evaluate(
       cycle: cycle,
       spentBeforeToday: spentBeforeToday,
       spentToday: spentToday,
       today: today,
+      spentByDay: spentByDay,
     );
     final after = _evaluate(
       cycle: cycle,
       spentBeforeToday: spentBeforeToday,
       spentToday: spentToday + amount,
       today: today,
+      spentByDay: spentByDay,
     );
 
     return WhatIfResult(
