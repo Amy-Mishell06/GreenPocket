@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -19,8 +20,8 @@ class ReceiptOcrDataSource {
   Future<OcrResult?> scanReceipt({bool fromGallery = false}) async {
     final photo = await _picker.pickImage(
       source: fromGallery ? ImageSource.gallery : ImageSource.camera,
-      imageQuality: 85,
-      maxWidth: 1600,
+      imageQuality: 90,
+      maxWidth: 2000,
     );
     if (photo == null) return null;
 
@@ -28,13 +29,39 @@ class ReceiptOcrDataSource {
     try {
       final result =
           await recognizer.processImage(InputImage.fromFilePath(photo.path));
+
+      // Cada línea con su posición: así se sabe qué monto está a la altura
+      // de la palabra TOTAL aunque ML Kit los ponga en bloques distintos.
       final lines = [
         for (final block in result.blocks)
-          for (final line in block.lines) line.text,
+          for (final line in block.lines)
+            OcrLine(
+              line.text,
+              top: line.boundingBox.top,
+              bottom: line.boundingBox.bottom,
+              left: line.boundingBox.left,
+              right: line.boundingBox.right,
+            ),
       ];
-      return OcrResult(total: _extractor.extract(lines), rawText: result.text);
+
+      final total = _extractor.extractLines(lines);
+      _logForTests(lines, total);
+      return OcrResult(total: total, rawText: result.text);
     } finally {
       await recognizer.close();
     }
+  }
+
+  /// Solo en modo debug: imprime en la consola lo que leyó el OCR, para
+  /// copiar los recibos que fallan y convertirlos en pruebas (tarea A3).
+  void _logForTests(List<OcrLine> lines, double? total) {
+    if (!kDebugMode) return;
+    debugPrint('===== OCR recibo (total detectado: $total) =====');
+    final sorted = [...lines]..sort((a, b) => a.top.compareTo(b.top));
+    for (final l in sorted) {
+      debugPrint("line('${l.text.replaceAll("'", "")}', ${l.top.round()}, "
+          'x: ${l.left.round()}, width: ${(l.right - l.left).round()}),');
+    }
+    debugPrint('===== fin OCR =====');
   }
 }
