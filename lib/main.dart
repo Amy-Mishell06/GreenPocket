@@ -18,6 +18,7 @@ import 'package:green_pocket/features/expenses/data/repositories/leak_zone_repos
 import 'package:green_pocket/features/expenses/domain/usecases/add_expense.dart';
 import 'package:green_pocket/features/expenses/presentation/providers/expenses_provider.dart';
 import 'package:green_pocket/features/splash/presentation/splash_screen.dart';
+import 'package:green_pocket/features/stats/presentation/providers/stats_provider.dart';
 import 'package:green_pocket/features/traffic_engine/data/repositories/budget_repository_impl.dart';
 import 'package:green_pocket/features/traffic_engine/presentation/providers/traffic_engine_provider.dart';
 import 'package:green_pocket/features/traffic_engine/presentation/screens/dashboard_screen.dart';
@@ -67,6 +68,12 @@ Future<void> main() async {
           create: (_) => TrafficEngineProvider(
             budgetRepository: budgetRepository,
             expenseRepository: expenseRepository,
+          )..init(),
+        ),
+        ChangeNotifierProvider<StatsProvider>(
+          create: (context) => StatsProvider(
+            expenseRepository: expenseRepository,
+            engine: context.read<TrafficEngineProvider>(),
           )..init(),
         ),
         ChangeNotifierProvider<ExpensesProvider>(

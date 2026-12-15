@@ -15,6 +15,7 @@ import '../../../expenses/presentation/providers/expenses_provider.dart';
 import '../../../expenses/presentation/screens/add_expense_sheet.dart';
 import '../../../expenses/presentation/widgets/expense_tile.dart';
 import '../../../expenses/presentation/widgets/leak_zone_banner.dart';
+import '../../../stats/presentation/widgets/weekly_report_view.dart';
 import '../../data/datasources/shake_detector.dart';
 import '../../domain/entities/compensation_mode.dart';
 import '../../domain/entities/compensation_plan.dart';
@@ -139,6 +140,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       selectedIcon: Icons.donut_large_rounded,
       label: 'Presupuesto',
     ),
+    NeoPillTab(
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights_rounded,
+      label: 'Reporte',
+    ),
   ];
 
   /// Espacio al final de cada pestaña para que la barra flotante no tape nada.
@@ -157,6 +163,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         onEdit: () => Navigator.of(context).push(CycleSetupScreen.editRoute()),
         padding: _pagePadding,
       ),
+      const WeeklyReportView(padding: _pagePadding),
     ];
 
     return Scaffold(

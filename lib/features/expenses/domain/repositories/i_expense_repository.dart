@@ -4,6 +4,9 @@ abstract class IExpenseRepository {
   /// Gastos del ciclo, del más reciente al más antiguo.
   Stream<List<Expense>> watchExpenses(String cycleId);
 
+  /// Movimientos de todos los ciclos desde [since] (estadísticas, C11).
+  Stream<List<Expense>> watchSince(DateTime since);
+
   Future<void> addExpense(Expense expense);
 
   /// Borrado lógico (para poder sincronizarlo después).

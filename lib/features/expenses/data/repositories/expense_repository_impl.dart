@@ -21,6 +21,13 @@ class ExpenseRepositoryImpl implements IExpenseRepository {
       .map((rows) => rows.map((r) => r.toEntity()).toList());
 
   @override
+  Stream<List<Expense>> watchSince(DateTime since) => _scope.watch(
+    (ownerId) => _dao
+        .watchSince(since, ownerId: ownerId)
+        .map((rows) => rows.map((r) => r.toEntity()).toList()),
+  );
+
+  @override
   Future<void> addExpense(Expense expense) =>
       _dao.insertExpense(
         expense.toCompanion().copyWith(ownerId: Value(_scope.ownerId)),

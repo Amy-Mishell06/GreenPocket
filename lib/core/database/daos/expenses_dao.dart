@@ -19,6 +19,20 @@ class ExpensesDao extends DatabaseAccessor<AppDatabase>
     return query.watch();
   }
 
+  /// Movimientos de todos los ciclos desde [since] (estadísticas, C11).
+  /// Solo los de [ownerId]; null = datos sin cuenta (A8).
+  Stream<List<ExpenseRow>> watchSince(DateTime since, {String? ownerId}) {
+    final query = select(expenses)
+      ..where(
+        (e) =>
+            e.spentAt.isBiggerOrEqualValue(since) &
+            e.deletedAt.isNull() &
+            ownedBy(e.ownerId, ownerId),
+      )
+      ..orderBy([(e) => OrderingTerm.desc(e.spentAt)]);
+    return query.watch();
+  }
+
   Future<void> insertExpense(ExpensesCompanion expense) =>
       into(expenses).insert(expense);
 

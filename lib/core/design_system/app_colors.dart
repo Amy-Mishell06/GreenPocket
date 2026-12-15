@@ -25,6 +25,11 @@ class AppColors {
 
   // Ahorro Base (rollover visible)
   static const Color savingsPurple = Color(0xFFDDD6FE);
+
+  // Gráficos de estadísticas (C11): un solo tono para magnitudes, aparte de
+  // los colores del semáforo, que quedan reservados para el estado.
+  static const Color chartBar = Color(0xFF93C5FD);
+  static const Color chartBarMuted = Color(0xFFDBEAFE);
 }
 
 /// Los 3 estados del semáforo financiero.
