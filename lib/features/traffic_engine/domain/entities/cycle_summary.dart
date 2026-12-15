@@ -1,3 +1,4 @@
+import 'leftover_mode.dart';
 import 'traffic_status.dart';
 
 /// Foto del estado financiero de HOY. La calcula EvaluateTrafficStatus.
@@ -17,8 +18,14 @@ class CycleSummary {
   final double spentToday;
   final double spentBeforeToday;
 
-  /// Ahorro Base: lo que se ahorró en días anteriores respecto al plan.
+  /// Lo que sobró en días anteriores respecto al plan. Con
+  /// [LeftoverMode.savings] es el Ahorro Base; con [LeftoverMode.nextDays]
+  /// se va repartiendo en los días que quedan (ver [carriedToday]).
   final double baseSavings;
+
+  /// Parte del sobrante que se suma a la cuota de hoy (A6). Es 0 cuando el
+  /// sobrante va al Ahorro Base.
+  final double carriedToday;
 
   /// Déficit arrastrado de días anteriores (lo gastado de más).
   final double deficit;
@@ -45,7 +52,13 @@ class CycleSummary {
     required this.daysLeft,
     required this.budget,
     this.income = 0,
+    this.carriedToday = 0,
   });
+
+  /// Colchón que queda para cubrir un exceso de hoy: el sobrante que no se
+  /// sumó a la cuota de hoy.
+  double get cushion =>
+      (baseSavings - carriedToday).clamp(0, double.infinity).toDouble();
 
   /// "Disponible seguro hoy" (nunca negativo).
   double get availableToday =>

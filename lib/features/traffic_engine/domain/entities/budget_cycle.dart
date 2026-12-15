@@ -1,4 +1,5 @@
 import 'compensation_mode.dart';
+import 'leftover_mode.dart';
 import 'user_profile.dart';
 
 /// Ciclo de presupuesto. Las fechas se tratan como días completos.
@@ -16,6 +17,9 @@ class BudgetCycle {
   /// No se registra como gasto: ya está descontado de lo que se puede gastar.
   final double reserved;
 
+  /// Destino de lo que sobra cada día (A6): Ahorro Base o días que quedan.
+  final LeftoverMode leftover;
+
   const BudgetCycle({
     required this.id,
     required this.budget,
@@ -24,6 +28,7 @@ class BudgetCycle {
     this.mode = CompensationMode.soft,
     this.profile,
     this.reserved = 0,
+    this.leftover = LeftoverMode.savings,
   });
 
   BudgetCycle copyWith({CompensationMode? mode}) => BudgetCycle(
@@ -34,6 +39,7 @@ class BudgetCycle {
         mode: mode ?? this.mode,
         profile: profile,
         reserved: reserved,
+        leftover: leftover,
       );
 
   /// Días totales del ciclo (inicio y fin incluidos).

@@ -3,6 +3,7 @@ import '../entities/budget_cycle.dart';
 import '../entities/compensation_mode.dart';
 import '../entities/cycle_summary.dart';
 import '../entities/daily_plan.dart';
+import '../entities/leftover_mode.dart';
 import '../entities/traffic_status.dart';
 
 /// Calcula el semáforo de hoy.
@@ -13,14 +14,18 @@ import '../entities/traffic_status.dart';
 /// 2. Comparando lo gastado antes de hoy con lo planificado:
 ///    - si se gastó MENOS → la diferencia es el Ahorro Base.
 ///    - si se gastó MÁS   → la diferencia es un déficit.
-/// 3. Cuota de hoy = plan diario − recorte del modo de compensación.
+///    Si el ciclo reparte el sobrante (A6, [LeftoverMode.nextDays]), el
+///    Ahorro Base se divide entre los días que quedan y sube la cuota de hoy.
+/// 3. Cuota de hoy = plan diario (+ sobrante repartido) − recorte del modo
+///    de compensación.
 ///    El Modo Express salda el déficit en una ventana de 3 días que empieza
 ///    el día en que el déficit creció; si la ventana venció sin saldarlo,
 ///    lo que quede se reparte como en el Modo Suave.
 /// 4. Semáforo:
 ///    - Verde: se usó menos del 80 % de la cuota.
-///    - Amarillo: se usó 80–100 %, o se pasó pero el Ahorro Base cubre el exceso.
-///    - Rojo: se pasó y el Ahorro Base no alcanza, o se acabó el presupuesto.
+///    - Amarillo: se usó 80–100 %, o se pasó pero el colchón cubre el exceso.
+///    - Rojo: se pasó y el colchón no alcanza, o se acabó el presupuesto.
+///    El colchón es el Ahorro Base menos lo que ya se sumó a la cuota de hoy.
 class EvaluateTrafficStatus {
   const EvaluateTrafficStatus();
 
@@ -45,15 +50,19 @@ class EvaluateTrafficStatus {
     final baseSavings = _positive(plannedSoFar - spentBeforeToday);
     final deficit = _positive(spentBeforeToday - plannedSoFar);
 
+    final carried = cycle.leftover == LeftoverMode.nextDays
+        ? baseSavings / daysLeft
+        : 0.0;
+
     final cut = _todayCut(cycle, plan, deficit, today, daysLeft, spentByDay);
-    final quota = _positive(planned - cut);
+    final quota = _positive(planned + carried - cut);
 
     final status = _status(
       budget: plan.spendable,
       totalSpent: spentBeforeToday + spentToday,
       spentToday: spentToday,
       quota: quota,
-      baseSavings: baseSavings,
+      cushion: baseSavings - carried,
     );
 
     return CycleSummary(
@@ -68,6 +77,7 @@ class EvaluateTrafficStatus {
       daysLeft: daysLeft,
       budget: plan.spendable,
       income: plan.totalIncome,
+      carriedToday: carried,
     );
   }
 
@@ -132,13 +142,13 @@ class EvaluateTrafficStatus {
     required double totalSpent,
     required double spentToday,
     required double quota,
-    required double baseSavings,
+    required double cushion,
   }) {
     if (totalSpent > budget) return TrafficStatus.red;
 
     final over = spentToday - quota;
     if (over > 0) {
-      return baseSavings >= over ? TrafficStatus.yellow : TrafficStatus.red;
+      return cushion >= over ? TrafficStatus.yellow : TrafficStatus.red;
     }
 
     if (quota <= 0) return TrafficStatus.yellow;
