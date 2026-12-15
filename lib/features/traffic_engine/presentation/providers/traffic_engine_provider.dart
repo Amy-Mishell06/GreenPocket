@@ -82,6 +82,9 @@ class TrafficEngineProvider extends ChangeNotifier {
   CycleSummary? get summary => _summary;
   TrafficStatus get status => _summary?.status ?? TrafficStatus.green;
 
+  /// Ingresos del ciclo hasta hoy (A5).
+  double get income => _summary?.income ?? 0;
+
   /// Planes para recuperar lo gastado de más (vacío si todo va bien).
   List<CompensationPlan> get plans => _plans;
 
@@ -148,6 +151,7 @@ class TrafficEngineProvider extends ChangeNotifier {
       spentToday: spending.today,
       today: today,
       spentByDay: spending.byDay,
+      incomeByDay: spending.incomeByDay,
     );
     _plans = _cycleEnded
         ? const []
@@ -166,18 +170,28 @@ class TrafficEngineProvider extends ChangeNotifier {
     );
   }
 
-  /// Gasto antes de hoy, gasto de hoy y gasto por día (para el Modo Express).
-  ({double before, double today, Map<DateTime, double> byDay}) _splitSpending(
-    DateTime now,
-  ) {
+  /// Gasto antes de hoy, gasto de hoy, gasto por día (para el Modo Express)
+  /// e ingresos por día hasta hoy (A5).
+  ({
+    double before,
+    double today,
+    Map<DateTime, double> byDay,
+    Map<DateTime, double> incomeByDay,
+  }) _splitSpending(DateTime now) {
     final today = BudgetCycle.dateOnly(now);
     var before = 0.0;
     var todaySpent = 0.0;
     final byDay = <DateTime, double>{};
+    final incomeByDay = <DateTime, double>{};
     for (final e in _expenses) {
-      // Los ingresos no son gasto: el motor los toma aparte (A5).
-      if (e.isIncome) continue;
       final day = BudgetCycle.dateOnly(e.spentAt);
+      // Los ingresos no son gasto: suben la cuota de ese día en adelante.
+      if (e.isIncome) {
+        if (!day.isAfter(today)) {
+          incomeByDay[day] = (incomeByDay[day] ?? 0) + e.amount;
+        }
+        continue;
+      }
       if (day == today) {
         todaySpent += e.amount;
       } else if (day.isBefore(today)) {
@@ -185,7 +199,12 @@ class TrafficEngineProvider extends ChangeNotifier {
         byDay[day] = (byDay[day] ?? 0) + e.amount;
       }
     }
-    return (before: before, today: todaySpent, byDay: byDay);
+    return (
+      before: before,
+      today: todaySpent,
+      byDay: byDay,
+      incomeByDay: incomeByDay,
+    );
   }
 
   /// Simula un gasto hipotético sin guardarlo (What-if).
@@ -201,6 +220,7 @@ class TrafficEngineProvider extends ChangeNotifier {
       amount: amount,
       today: today,
       spentByDay: spending.byDay,
+      incomeByDay: spending.incomeByDay,
     );
   }
 
