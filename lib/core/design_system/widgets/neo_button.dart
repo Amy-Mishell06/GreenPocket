@@ -7,7 +7,8 @@ import '../app_text_styles.dart';
 class NeoButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed; // null = botón deshabilitado
-  final Color backgroundColor;
+  /// null = AppColors.statusGreenAccent de la paleta activa (claro u oscuro).
+  final Color? backgroundColor;
   final IconData? icon;
 
   /// Alternativa a [icon] para logos (p. ej. el de Google en SVG).
@@ -17,7 +18,7 @@ class NeoButton extends StatefulWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.backgroundColor = AppColors.statusGreenAccent,
+    this.backgroundColor,
     this.icon,
     this.leading,
   });
@@ -57,7 +58,7 @@ class _NeoButtonState extends State<NeoButton> {
             transform: Matrix4.translationValues(shift, shift, 0),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: widget.backgroundColor,
+              color: widget.backgroundColor ?? AppColors.statusGreenAccent,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.inkBorder, width: 2.2),
               boxShadow: [

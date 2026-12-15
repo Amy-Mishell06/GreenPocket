@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/utils/money_formatter.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/screens/login_screen.dart';
@@ -169,7 +170,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('GreenPocket'),
-        actions: const [_AccountMenu()],
+        actions: const [_ThemeMenu(), _AccountMenu()],
       ),
       body: SafeArea(
         bottom: false,
@@ -352,7 +353,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Column(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.receipt_long_rounded,
                       size: 48,
                       color: AppColors.textMuted,
@@ -423,6 +424,48 @@ class _TabPage extends StatelessWidget {
 
 /// Cuenta: sin sesión, botón "Iniciar sesión"; con sesión, menú con el
 /// correo y "Cerrar sesión".
+/// Elegir tema claro, oscuro o según el teléfono (C12).
+class _ThemeMenu extends StatelessWidget {
+  const _ThemeMenu();
+
+  static IconData _icon(AppThemeChoice c) => switch (c) {
+    AppThemeChoice.system => Icons.brightness_auto_rounded,
+    AppThemeChoice.light => Icons.light_mode_rounded,
+    AppThemeChoice.dark => Icons.dark_mode_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeController>();
+    return PopupMenuButton<AppThemeChoice>(
+      tooltip: 'Tema: ${theme.choice.label}',
+      icon: Icon(_icon(theme.choice)),
+      initialValue: theme.choice,
+      color: AppColors.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.inkBorder, width: 2),
+      ),
+      onSelected: theme.choose,
+      itemBuilder: (_) => [
+        for (final c in AppThemeChoice.values)
+          PopupMenuItem<AppThemeChoice>(
+            value: c,
+            child: Row(
+              children: [
+                Icon(_icon(c), color: AppColors.inkBorder, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text(c.label, style: AppTextStyles.body)),
+                if (c == theme.choice)
+                  Icon(Icons.check_rounded, color: AppColors.inkBorder, size: 20),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _AccountMenu extends StatelessWidget {
   const _AccountMenu();
 
@@ -434,7 +477,7 @@ class _AccountMenu extends StatelessWidget {
         backgroundColor: AppColors.backgroundCanvas,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.inkBorder, width: 2),
+          side: BorderSide(color: AppColors.inkBorder, width: 2),
         ),
         title: Text('¿Cerrar sesión?', style: AppTextStyles.title),
         content: Text(
@@ -489,7 +532,7 @@ class _AccountMenu extends StatelessWidget {
       color: AppColors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.inkBorder, width: 2),
+        side: BorderSide(color: AppColors.inkBorder, width: 2),
       ),
       itemBuilder: (_) => [
         PopupMenuItem<void>(
@@ -500,7 +543,7 @@ class _AccountMenu extends StatelessWidget {
           onTap: () => _confirmSignOut(context),
           child: Row(
             children: [
-              const Icon(Icons.logout_rounded, color: AppColors.inkBorder, size: 20),
+              Icon(Icons.logout_rounded, color: AppColors.inkBorder, size: 20),
               const SizedBox(width: 10),
               Text('Cerrar sesión', style: AppTextStyles.body),
             ],

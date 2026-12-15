@@ -32,7 +32,7 @@ class ExpenseTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.inkBorder, width: 2),
         ),
-        child: const Icon(Icons.delete_rounded, color: AppColors.inkBorder),
+        child: Icon(Icons.delete_rounded, color: AppColors.inkBorder),
       ),
       child: NeoCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -79,7 +79,7 @@ class ExpenseTile extends StatelessWidget {
                       ],
                       if (expense.location != null) ...[
                         const SizedBox(width: 6),
-                        const Icon(Icons.place_rounded, size: 14, color: AppColors.textMuted),
+                        Icon(Icons.place_rounded, size: 14, color: AppColors.textMuted),
                       ],
                     ],
                   ),

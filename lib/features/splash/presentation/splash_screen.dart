@@ -145,7 +145,7 @@ class _TitlePill extends StatelessWidget {
           color: AppColors.statusGreenAccent,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: AppColors.inkBorder, width: 2.5),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(color: AppColors.inkBorder, offset: Offset(4, 4)),
           ],
         ),

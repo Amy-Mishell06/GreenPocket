@@ -25,7 +25,7 @@ Future<void> showAddExpenseSheet(BuildContext context, {double? initialAmount}) 
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.backgroundCanvas,
-    shape: const RoundedRectangleBorder(
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       side: BorderSide(color: AppColors.inkBorder, width: 2),
     ),

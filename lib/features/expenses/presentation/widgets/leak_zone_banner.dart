@@ -16,7 +16,7 @@ class LeakZoneBanner extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber_rounded, color: AppColors.inkBorder, size: 30),
+          Icon(Icons.warning_amber_rounded, color: AppColors.inkBorder, size: 30),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

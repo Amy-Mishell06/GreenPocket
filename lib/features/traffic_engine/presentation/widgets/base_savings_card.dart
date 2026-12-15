@@ -107,7 +107,7 @@ class _GoalSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.flag_rounded, color: AppColors.inkBorder, size: 20),
+            Icon(Icons.flag_rounded, color: AppColors.inkBorder, size: 20),
             const SizedBox(width: 6),
             Expanded(
               child: Text(

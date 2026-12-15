@@ -9,7 +9,8 @@ class NeoChip extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
   final IconData? icon;
-  final Color selectedColor;
+  /// null = AppColors.statusGreenAccent de la paleta activa (claro u oscuro).
+  final Color? selectedColor;
 
   const NeoChip({
     super.key,
@@ -17,7 +18,7 @@ class NeoChip extends StatelessWidget {
     required this.selected,
     this.onTap,
     this.icon,
-    this.selectedColor = AppColors.statusGreenAccent,
+    this.selectedColor,
   });
 
   @override
@@ -31,12 +32,14 @@ class NeoChip extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? selectedColor : AppColors.surfaceCard,
+            color: selected
+                ? selectedColor ?? AppColors.statusGreenAccent
+                : AppColors.surfaceCard,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: AppColors.inkBorder, width: 2),
             boxShadow: selected
                 ? null
-                : const [
+                : [
                     BoxShadow(
                       color: AppColors.inkBorder,
                       offset: Offset(2, 2),

@@ -157,7 +157,7 @@ class _DetectiveCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.search_rounded, color: AppColors.inkBorder),
+                    Icon(Icons.search_rounded, color: AppColors.inkBorder),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -232,7 +232,7 @@ class _MagnifierBadge extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.inkBorder, width: 2),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.search_rounded,
             size: 22,
             color: AppColors.inkBorder,

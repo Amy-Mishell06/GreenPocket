@@ -36,7 +36,7 @@ class NeoPillTabBar extends StatelessWidget {
         color: AppColors.surfaceCard,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: AppColors.inkBorder, width: 2.2),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(color: AppColors.inkBorder, offset: Offset(4, 4), blurRadius: 0),
         ],
       ),

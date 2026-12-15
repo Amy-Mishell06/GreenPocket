@@ -7,6 +7,7 @@ import 'package:green_pocket/core/design_system/design_system.dart';
 import 'package:green_pocket/core/network/supabase_config.dart';
 import 'package:green_pocket/core/session/owner_scope.dart';
 import 'package:green_pocket/core/session/owner_session.dart';
+import 'package:green_pocket/core/theme/theme_controller.dart';
 import 'package:green_pocket/features/auth/data/repositories/supabase_auth_repository.dart';
 import 'package:green_pocket/features/auth/presentation/providers/auth_provider.dart';
 import 'package:green_pocket/features/cycle_plan/presentation/screens/cycle_setup_screen.dart';
@@ -38,6 +39,10 @@ Future<void> main() async {
   // PENDIENTE (Carlos): SyncWorker hacia Supabase (docs/04_SUPABASE.md).
   final db = AppDatabase();
 
+  // C12: tema claro u oscuro guardado; la paleta se activa antes del splash.
+  final themeController = await ThemeController.load();
+  themeController.applyPalette();
+
   // A8: cada cuenta ve solo sus datos. Lo registrado sin cuenta pasa a la
   // cuenta al iniciar sesión.
   final ownerScope = OwnerScope();
@@ -59,6 +64,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider<ThemeController>.value(value: themeController),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(authRepository)..init(),
         ),
@@ -91,15 +97,55 @@ Future<void> main() async {
   );
 }
 
-class GreenPocketApp extends StatelessWidget {
+class GreenPocketApp extends StatefulWidget {
   const GreenPocketApp({super.key});
+
+  @override
+  State<GreenPocketApp> createState() => _GreenPocketAppState();
+}
+
+/// Cambia de paleta (C12) cuando el usuario elige otro tema o, con "Según el
+/// teléfono", cuando cambia el brillo del sistema.
+class _GreenPocketAppState extends State<GreenPocketApp>
+    with WidgetsBindingObserver {
+  late final ThemeController _theme = context.read<ThemeController>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _theme.addListener(_applyTheme);
+  }
+
+  @override
+  void didChangePlatformBrightness() => _applyTheme();
+
+  void _applyTheme() {
+    if (!_theme.applyPalette()) return;
+    // Los colores no son parte de Theme: muchos widgets `const` los leen
+    // directo de AppColors, así que se redibuja todo el árbol.
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _theme.removeListener(_applyTheme);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'GreenPocket',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      theme: AppTheme.current,
       home: const _AppGate(),
     );
   }

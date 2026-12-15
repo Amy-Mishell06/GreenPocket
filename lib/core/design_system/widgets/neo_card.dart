@@ -6,7 +6,8 @@ import '../app_colors.dart';
 /// Usar para Hero Card, banners de compensación y tarjetas de resumen.
 class NeoCard extends StatelessWidget {
   final Widget child;
-  final Color backgroundColor;
+  /// null = AppColors.surfaceCard de la paleta activa (claro u oscuro).
+  final Color? backgroundColor;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final double shadowOffset;
@@ -14,7 +15,7 @@ class NeoCard extends StatelessWidget {
   const NeoCard({
     super.key,
     required this.child,
-    this.backgroundColor = AppColors.surfaceCard,
+    this.backgroundColor,
     this.padding = const EdgeInsets.all(18),
     this.borderRadius = 20,
     this.shadowOffset = 4,
@@ -28,7 +29,7 @@ class NeoCard extends StatelessWidget {
       curve: Curves.easeOutCubic,
       padding: padding,
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: backgroundColor ?? AppColors.surfaceCard,
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(color: AppColors.inkBorder, width: 2.2),
         boxShadow: [

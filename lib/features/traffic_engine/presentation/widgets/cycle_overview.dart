@@ -205,7 +205,7 @@ class _SplitCard extends StatelessWidget {
           if (cycle.reserved > 0)
             _Line('Compromisos fijos', -cycle.reserved, swatch: AppColors.savingsPurple),
           _Line('Gastado', -spent, swatch: AppColors.statusYellowAccent),
-          const Divider(color: AppColors.inkBorder, thickness: 1.5, height: 20),
+          Divider(color: AppColors.inkBorder, thickness: 1.5, height: 20),
           _Line(
             'Te queda',
             cycle.budget - cycle.reserved - spent,

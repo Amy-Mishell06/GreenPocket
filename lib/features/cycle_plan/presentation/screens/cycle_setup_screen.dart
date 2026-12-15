@@ -308,7 +308,7 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
         backgroundColor: AppColors.backgroundCanvas,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.inkBorder, width: 2),
+          side: BorderSide(color: AppColors.inkBorder, width: 2),
         ),
         title: Text('¿Cerrar el presupuesto actual?', style: AppTextStyles.title),
         content: Text(
@@ -937,7 +937,7 @@ class _UnplannedExpensesNote extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.edit_note_rounded, size: 20, color: AppColors.inkBorder),
+        Icon(Icons.edit_note_rounded, size: 20, color: AppColors.inkBorder),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -1069,7 +1069,7 @@ class _CommitmentDialogState extends State<_CommitmentDialog> {
       backgroundColor: AppColors.backgroundCanvas,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppColors.inkBorder, width: 2),
+        side: BorderSide(color: AppColors.inkBorder, width: 2),
       ),
       title: Row(
         children: [

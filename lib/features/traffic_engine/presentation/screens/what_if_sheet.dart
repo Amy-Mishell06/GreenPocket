@@ -23,7 +23,7 @@ Future<void> showWhatIfSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.backgroundCanvas,
-    shape: const RoundedRectangleBorder(
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       side: BorderSide(color: AppColors.inkBorder, width: 2),
     ),
@@ -208,7 +208,7 @@ class _WhatIfSheetState extends State<WhatIfSheet> {
           Row(
             children: [
               _StatusTag(result.before.status, label: 'Ahora'),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: Icon(
                   Icons.arrow_forward_rounded,

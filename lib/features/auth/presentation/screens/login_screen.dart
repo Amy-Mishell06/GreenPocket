@@ -226,14 +226,14 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 20),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Divider(color: AppColors.inkBorder, thickness: 1.5),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text('o', style: AppTextStyles.label),
               ),
-              const Expanded(
+              Expanded(
                 child: Divider(color: AppColors.inkBorder, thickness: 1.5),
               ),
             ],
@@ -266,7 +266,7 @@ class _ConfirmEmailCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.mark_email_unread_rounded,
                 size: 36,
                 color: AppColors.inkBorder,
@@ -308,7 +308,7 @@ class _ConfirmEmailCard extends StatelessWidget {
                   await auth.resendConfirmation();
                   if (auth.error == null) {
                     messenger.showSnackBar(
-                      const SnackBar(
+                      SnackBar(
                         backgroundColor: AppColors.inkBorder,
                         content: Text(
                           'Listo: te reenviamos el correo de confirmación.',
