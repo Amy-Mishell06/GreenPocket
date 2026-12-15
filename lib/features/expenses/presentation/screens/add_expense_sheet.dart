@@ -229,7 +229,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     final amount = _amount;
     final engine = context.watch<TrafficEngineProvider>();
     final hasAmount = amount != null && amount > 0;
-    final preview = hasAmount && !_isIncome ? engine.simulate(amount!) : null;
+    final preview = hasAmount && !_isIncome ? engine.simulate(amount) : null;
     final summary = engine.summary;
     final zone = context.select<ExpensesProvider, LeakZone?>((p) => p.currentZone);
 
@@ -402,7 +402,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               if (_isIncome && hasAmount && summary != null) ...[
                 const SizedBox(height: 16),
                 _IncomePreview(
-                  amount: amount!,
+                  amount: amount,
                   plannedDaily: summary.plannedDaily,
                   daysLeft: summary.daysLeft,
                 ),
