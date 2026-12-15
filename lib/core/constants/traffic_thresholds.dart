@@ -17,6 +17,10 @@ class TrafficThresholds {
   /// para marcar la ubicación como Zona de Fuga.
   static const int leakZoneMinHits = 3;
 
+  /// Una Zona de Fuga caduca si pasan estos días sin gastos que rompan el
+  /// margen ahí. Además, cada ciclo nuevo empieza sin zonas activas (A2).
+  static const Duration leakZoneMaxAge = Duration(days: 30);
+
   /// Aceleración (m/s², sin gravedad) que cuenta como una "sacudida".
   static const double shakeThreshold = 13;
 

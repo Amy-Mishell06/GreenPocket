@@ -55,6 +55,19 @@ class DetectLeakZone {
   }
 }
 
+/// Desde cuándo cuentan los gastos y las zonas (A2): el inicio del ciclo
+/// actual, pero nunca más de [TrafficThresholds.leakZoneMaxAge] atrás.
+/// Así un ciclo nuevo no arrastra las zonas del anterior.
+class LeakZoneWindow {
+  const LeakZoneWindow();
+
+  DateTime call({required DateTime cycleStart, required DateTime now}) {
+    final start = DateTime(cycleStart.year, cycleStart.month, cycleStart.day);
+    final maxAge = now.subtract(TrafficThresholds.leakZoneMaxAge);
+    return start.isAfter(maxAge) ? start : maxAge;
+  }
+}
+
 /// Para la alerta preventiva: ¿el usuario está dentro de alguna zona?
 class FindLeakZoneAt {
   const FindLeakZoneAt();

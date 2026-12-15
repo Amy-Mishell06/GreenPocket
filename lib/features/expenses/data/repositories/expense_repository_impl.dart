@@ -25,8 +25,10 @@ class ExpenseRepositoryImpl implements IExpenseRepository {
   Future<void> restoreExpense(String id) => _dao.restore(id);
 
   @override
-  Future<List<Expense>> getMarginBreakersWithLocation() async =>
-      (await _dao.getMarginBreakersWithLocation())
+  Future<List<Expense>> getMarginBreakersWithLocation({
+    DateTime? since,
+  }) async =>
+      (await _dao.getMarginBreakersWithLocation(since: since))
           .map((r) => r.toEntity())
           .toList();
 }

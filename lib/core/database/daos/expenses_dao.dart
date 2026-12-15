@@ -45,13 +45,19 @@ class ExpensesDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Gastos que rompieron el margen y tienen ubicación (Zonas de Fuga).
-  Future<List<ExpenseRow>> getMarginBreakersWithLocation() {
-    return (select(expenses)
-          ..where((e) =>
+  /// Con [since], solo los registrados desde esa fecha (A2).
+  Future<List<ExpenseRow>> getMarginBreakersWithLocation({DateTime? since}) {
+    return (select(expenses)..where((e) {
+          var condition =
               e.brokeMargin.equals(true) &
               e.latitude.isNotNull() &
               e.longitude.isNotNull() &
-              e.deletedAt.isNull()))
+              e.deletedAt.isNull();
+          if (since != null) {
+            condition = condition & e.spentAt.isBiggerOrEqualValue(since);
+          }
+          return condition;
+        }))
         .get();
   }
 
@@ -61,6 +67,7 @@ class ExpensesDao extends DatabaseAccessor<AppDatabase>
       (select(expenses)..where((e) => e.isSynced.equals(false))).get();
 
   Future<void> markSynced(List<String> ids) =>
-      (update(expenses)..where((e) => e.id.isIn(ids)))
-          .write(const ExpensesCompanion(isSynced: Value(true)));
+      (update(expenses)..where((e) => e.id.isIn(ids))).write(
+        const ExpensesCompanion(isSynced: Value(true)),
+      );
 }

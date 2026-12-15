@@ -25,12 +25,14 @@ class AddExpense {
     DetectLeakZone detect = const DetectLeakZone(),
   }) : _detect = detect;
 
-  Future<AddExpenseResult> call(Expense expense) async {
+  /// [since]: desde cuándo cuentan los gastos y las zonas (ver
+  /// LeakZoneWindow). Sin él se usa todo el historial.
+  Future<AddExpenseResult> call(Expense expense, {DateTime? since}) async {
     // Se leen ANTES de guardar para no contar el gasto nuevo dos veces.
     final location = expense.location;
     final shouldCheckZone = expense.brokeMargin && location != null;
     final previous = shouldCheckZone
-        ? await _expenses.getMarginBreakersWithLocation()
+        ? await _expenses.getMarginBreakersWithLocation(since: since)
         : const <Expense>[];
 
     await _expenses.addExpense(expense);
@@ -40,7 +42,12 @@ class AddExpense {
     final decision = _detect(
       point: location,
       previousBreakers: previous.map((e) => e.location!).toList(),
-      zones: await _zones.getZones(),
+      // Las zonas caducadas no cuentan: si el usuario vuelve a fallar ahí,
+      // se crea una zona nueva con los gastos recientes.
+      zones: [
+        for (final zone in await _zones.getZones())
+          if (since == null || zone.isActiveSince(since)) zone,
+      ],
     );
 
     return switch (decision) {

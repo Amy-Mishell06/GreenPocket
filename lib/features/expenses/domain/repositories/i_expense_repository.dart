@@ -13,5 +13,6 @@ abstract class IExpenseRepository {
   Future<void> restoreExpense(String id);
 
   /// Gastos que rompieron el margen y tienen ubicación.
-  Future<List<Expense>> getMarginBreakersWithLocation();
+  /// Con [since], solo los registrados desde esa fecha (A2).
+  Future<List<Expense>> getMarginBreakersWithLocation({DateTime? since});
 }

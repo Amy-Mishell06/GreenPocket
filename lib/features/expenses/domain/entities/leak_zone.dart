@@ -22,4 +22,8 @@ class LeakZone {
 
   bool contains(GeoPoint point) =>
       GeoUtils.distanceMeters(center, point) <= radiusMeters;
+
+  /// true si la zona tuvo un gasto que rompió el margen desde [since].
+  /// Las zonas más viejas se consideran caducadas (A2).
+  bool isActiveSince(DateTime since) => !lastHitAt.isBefore(since);
 }
