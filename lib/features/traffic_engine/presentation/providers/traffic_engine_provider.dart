@@ -12,12 +12,14 @@ import '../../domain/entities/leftover_mode.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/entities/compensation_plan.dart';
 import '../../domain/entities/cycle_summary.dart';
+import '../../domain/entities/savings_goal_progress.dart';
 import '../../domain/entities/traffic_status.dart';
 import '../../domain/entities/what_if_result.dart';
 import '../../domain/repositories/i_budget_repository.dart';
 import '../../domain/usecases/calculate_recovery.dart';
 import '../../domain/usecases/evaluate_traffic_status.dart';
 import '../../domain/usecases/simulate_what_if.dart';
+import '../../domain/usecases/track_savings_goal.dart';
 
 /// Motor financiero de la app. Toda la lógica del semáforo pasa por aquí;
 /// los widgets solo leen con `Selector` para no reconstruir de más.
@@ -27,6 +29,7 @@ class TrafficEngineProvider extends ChangeNotifier {
   final EvaluateTrafficStatus _evaluate;
   final CalculateRecovery _recovery;
   final SimulateWhatIf _simulate;
+  final TrackSavingsGoal _trackGoal;
   final DateTime Function() _clock;
   final Uuid _uuid;
 
@@ -36,6 +39,7 @@ class TrafficEngineProvider extends ChangeNotifier {
     EvaluateTrafficStatus evaluate = const EvaluateTrafficStatus(),
     CalculateRecovery recovery = const CalculateRecovery(),
     SimulateWhatIf simulate = const SimulateWhatIf(),
+    TrackSavingsGoal trackGoal = const TrackSavingsGoal(),
     DateTime Function()? clock,
     Uuid uuid = const Uuid(),
   }) : _budgetRepository = budgetRepository,
@@ -43,6 +47,7 @@ class TrafficEngineProvider extends ChangeNotifier {
        _evaluate = evaluate,
        _recovery = recovery,
        _simulate = simulate,
+       _trackGoal = trackGoal,
        _clock = clock ?? DateTime.now,
        _uuid = uuid;
 
@@ -57,6 +62,7 @@ class TrafficEngineProvider extends ChangeNotifier {
   List<Commitment> _commitments = const [];
   CycleSummary? _summary;
   List<CompensationPlan> _plans = const [];
+  SavingsGoalProgress? _goalProgress;
   bool _cycleEnded = false;
 
   bool get isLoading => _isLoading;
@@ -85,6 +91,9 @@ class TrafficEngineProvider extends ChangeNotifier {
 
   /// Destino del sobrante del ciclo activo (A6).
   LeftoverMode get leftover => _cycle?.leftover ?? LeftoverMode.savings;
+
+  /// Avance de la meta de ahorro (A7); null si el ciclo no tiene meta.
+  SavingsGoalProgress? get goalProgress => _goalProgress;
 
   /// Ingresos del ciclo hasta hoy (A5).
   double get income => _summary?.income ?? 0;
@@ -141,6 +150,7 @@ class TrafficEngineProvider extends ChangeNotifier {
     if (cycle == null) {
       _summary = null;
       _plans = const [];
+      _goalProgress = null;
       _cycleEnded = false;
       notifyListeners();
       return;
@@ -160,6 +170,7 @@ class TrafficEngineProvider extends ChangeNotifier {
     _plans = _cycleEnded
         ? const []
         : _recovery(cycle: cycle, summary: _summary!, today: today);
+    _goalProgress = _trackGoal(cycle: cycle, summary: _summary!, today: today);
     _scheduleMidnightRefresh(today);
     notifyListeners();
   }
@@ -230,6 +241,8 @@ class TrafficEngineProvider extends ChangeNotifier {
 
   /// [leftover]: qué pasa con lo que sobra cada día (A6). Se elige una vez
   /// al crear el ciclo; por defecto va al Ahorro Base.
+  /// [savingsGoal]: meta de ahorro que se aparta al inicio (A7). Nunca pasa
+  /// de lo que queda libre después de los compromisos.
   Future<void> startCycle({
     required double budget,
     required DateTime start,
@@ -238,6 +251,7 @@ class TrafficEngineProvider extends ChangeNotifier {
     UserProfile? profile,
     List<Commitment> commitments = const [],
     LeftoverMode leftover = LeftoverMode.savings,
+    double savingsGoal = 0,
   }) {
     final cycle = BudgetCycle(
       id: _uuid.v4(),
@@ -251,6 +265,8 @@ class TrafficEngineProvider extends ChangeNotifier {
       0,
       (sum, c) => sum + c.totalFor(cycle.totalDays),
     );
+    final free = budget - reserved > 0 ? budget - reserved : 0.0;
+    final goal = savingsGoal.clamp(0, free).toDouble();
     return _budgetRepository.startCycle(
       BudgetCycle(
         id: cycle.id,
@@ -261,6 +277,7 @@ class TrafficEngineProvider extends ChangeNotifier {
         profile: profile,
         reserved: reserved,
         leftover: leftover,
+        savingsGoal: goal,
       ),
       commitments: commitments,
     );
