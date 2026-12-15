@@ -57,6 +57,33 @@ class CyclesDao extends DatabaseAccessor<AppDatabase> with _$CyclesDaoMixin {
     });
   }
 
+  /// Cambia el ciclo [cycleId] sin tocar sus gastos (C8): actualiza los
+  /// datos del ciclo y reemplaza sus compromisos. Los anteriores quedan con
+  /// borrado lógico para que la sincronización también los quite.
+  Future<void> updateCycle(
+    String cycleId,
+    BudgetCyclesCompanion changes,
+    List<CycleCommitmentsCompanion> commitments,
+  ) {
+    final now = DateTime.now();
+    return transaction(() async {
+      await (update(budgetCycles)..where((c) => c.id.equals(cycleId))).write(
+        changes.copyWith(updatedAt: Value(now), isSynced: const Value(false)),
+      );
+      await (update(cycleCommitments)..where(
+            (c) => c.cycleId.equals(cycleId) & c.deletedAt.isNull(),
+          ))
+          .write(
+        CycleCommitmentsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
+        ),
+      );
+      await batch((b) => b.insertAll(cycleCommitments, commitments));
+    });
+  }
+
   Future<void> updateCompensationMode(String cycleId, String mode) {
     return (update(budgetCycles)..where((c) => c.id.equals(cycleId))).write(
       BudgetCyclesCompanion(

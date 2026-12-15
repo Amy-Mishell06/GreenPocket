@@ -19,6 +19,7 @@ extension CycleRowMapper on CycleRow {
         profile: UserProfile.fromKey(profile),
         reserved: MoneyFormatter.fromCents(reservedCents),
         leftover: LeftoverMode.fromKey(leftoverMode),
+        savingsGoal: MoneyFormatter.fromCents(savingsGoalCents),
       );
 }
 
@@ -34,6 +35,7 @@ extension BudgetCycleMapper on BudgetCycle {
       profile: Value(profile?.name),
       reservedCents: Value(MoneyFormatter.toCents(reserved)),
       leftoverMode: Value(leftover.name),
+      savingsGoalCents: Value(MoneyFormatter.toCents(savingsGoal)),
       isActive: const Value(true),
       createdAt: Value(now),
       updatedAt: Value(now),
@@ -47,7 +49,8 @@ extension CommitmentRowMapper on CommitmentRow {
         id: id,
         title: title,
         amount: MoneyFormatter.fromCents(amountCents),
-        isDaily: isDaily,
+        frequency: CommitmentFrequency.fromKey(frequency),
+        timesPerWeek: timesPerWeek,
         iconKey: iconKey,
       );
 }
@@ -61,6 +64,8 @@ extension CommitmentMapper on Commitment {
       title: title,
       amountCents: MoneyFormatter.toCents(amount),
       isDaily: Value(isDaily),
+      frequency: Value(frequency.name),
+      timesPerWeek: Value(timesPerWeek),
       iconKey: Value(iconKey),
       createdAt: Value(now),
       updatedAt: Value(now),

@@ -152,7 +152,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     final pages = [
       _todayTab(ended),
       _movementsTab(ended),
-      CycleOverview(onStartNew: _openCycleSetup, padding: _pagePadding),
+      CycleOverview(
+        onStartNew: _openCycleSetup,
+        onEdit: () => Navigator.of(context).push(CycleSetupScreen.editRoute()),
+        padding: _pagePadding,
+      ),
     ];
 
     return Scaffold(

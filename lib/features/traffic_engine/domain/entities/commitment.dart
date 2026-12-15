@@ -1,4 +1,32 @@
+import 'budget_cycle.dart';
 import 'user_profile.dart';
+
+/// Cada cuánto se paga un compromiso fijo (C9). El pasaje, por ejemplo, no
+/// se paga todos los días: solo los días de clase o de trabajo.
+enum CommitmentFrequency {
+  /// Una sola vez en el presupuesto (suscripción, plan celular).
+  once('Una vez'),
+
+  /// Todos los días.
+  daily('Todos los días'),
+
+  /// De lunes a viernes.
+  weekdays('Lunes a viernes'),
+
+  /// Una vez por semana.
+  weekly('Cada semana'),
+
+  /// Algunos días por semana ([Commitment.timesPerWeek]).
+  perWeek('Días por semana');
+
+  final String label;
+  const CommitmentFrequency(this.label);
+
+  static CommitmentFrequency fromKey(String? key) => values.firstWhere(
+        (f) => f.name == key,
+        orElse: () => CommitmentFrequency.once,
+      );
+}
 
 /// Compromiso fijo de un ciclo: se aparta al iniciar y no se registra como
 /// gasto (docs/05_PERFILES.md).
@@ -6,9 +34,13 @@ class Commitment {
   final String id;
   final String title;
 
-  /// Monto del ciclo, o por día si [isDaily] (pasaje, almuerzo).
+  /// Monto del ciclo si [frequency] es [CommitmentFrequency.once]; si no,
+  /// lo que cuesta cada vez (cada pasaje, cada almuerzo).
   final double amount;
-  final bool isDaily;
+  final CommitmentFrequency frequency;
+
+  /// Días por semana cuando [frequency] es [CommitmentFrequency.perWeek].
+  final int timesPerWeek;
 
   /// Clave del ícono (ver [CommitmentPreset.key]); null = ícono genérico.
   final String? iconKey;
@@ -17,12 +49,68 @@ class Commitment {
     required this.id,
     required this.title,
     required this.amount,
-    this.isDaily = false,
+    this.frequency = CommitmentFrequency.once,
+    this.timesPerWeek = 3,
     this.iconKey,
   });
 
-  /// Lo que se aparta en un ciclo de [cycleDays] días.
-  double totalFor(int cycleDays) => isDaily ? amount * cycleDays : amount;
+  /// true si se paga más de una vez en el ciclo.
+  bool get isRecurring => frequency != CommitmentFrequency.once;
+
+  bool get isDaily => frequency == CommitmentFrequency.daily;
+
+  /// Veces que se paga en un ciclo de [cycleDays] días que empieza en [start].
+  int timesIn(int cycleDays, {DateTime? start}) => occurrences(
+        frequency,
+        cycleDays,
+        start: start,
+        timesPerWeek: timesPerWeek,
+      );
+
+  /// Lo que se aparta en un ciclo de [cycleDays] días que empieza en [start].
+  double totalFor(int cycleDays, {DateTime? start}) =>
+      amount * timesIn(cycleDays, start: start);
+
+  /// Texto corto de la frecuencia: "Lun a vie", "3 días por semana"…
+  String get frequencyLabel => describe(frequency, timesPerWeek);
+
+  static String describe(CommitmentFrequency f, int timesPerWeek) =>
+      switch (f) {
+        CommitmentFrequency.perWeek =>
+          '$timesPerWeek ${timesPerWeek == 1 ? 'día' : 'días'} por semana',
+        _ => f.label,
+      };
+
+  /// Veces que se paga algo con frecuencia [f] en [cycleDays] días. Sin
+  /// [start], "lunes a viernes" se estima como 5 de cada 7 días.
+  static int occurrences(
+    CommitmentFrequency f,
+    int cycleDays, {
+    DateTime? start,
+    int timesPerWeek = 3,
+  }) {
+    if (cycleDays <= 0) return 0;
+    return switch (f) {
+      CommitmentFrequency.once => 1,
+      CommitmentFrequency.daily => cycleDays,
+      CommitmentFrequency.weekdays => start == null
+          ? (cycleDays * 5 / 7).round()
+          : _weekdaysFrom(start, cycleDays),
+      CommitmentFrequency.weekly => (cycleDays / 7).ceil(),
+      CommitmentFrequency.perWeek =>
+        (cycleDays * timesPerWeek.clamp(1, 7) / 7).round().clamp(1, cycleDays),
+    };
+  }
+
+  static int _weekdaysFrom(DateTime start, int days) {
+    var count = 0;
+    final first = BudgetCycle.dateOnly(start);
+    for (var i = 0; i < days; i++) {
+      final d = DateTime.utc(first.year, first.month, first.day + i);
+      if (!BudgetCycle.isWeekend(d)) count++;
+    }
+    return count;
+  }
 
   /// true si [text] (lo que el usuario escribió o dictó) parece este pago.
   bool matches(String text) {
@@ -55,7 +143,7 @@ class CommitmentPreset {
   final String title;
   final String group;
   final double amount;
-  final bool isDaily;
+  final CommitmentFrequency frequency;
 
   /// Palabras que, al registrar un gasto, indican que es este compromiso.
   final List<String> keywords;
@@ -65,7 +153,7 @@ class CommitmentPreset {
     required this.title,
     required this.group,
     required this.amount,
-    this.isDaily = false,
+    this.frequency = CommitmentFrequency.once,
     this.keywords = const [],
   });
 
@@ -83,10 +171,12 @@ class CommitmentPreset {
   static const icloud = CommitmentPreset(
       key: 'icloud', title: 'iCloud', group: 'Suscripciones', amount: 3, keywords: ['icloud']);
   static const bus = CommitmentPreset(
-      key: 'bus', title: 'Pasaje', group: 'Movilidad', amount: 1.25, isDaily: true,
+      key: 'bus', title: 'Pasaje', group: 'Movilidad', amount: 1.25,
+      frequency: CommitmentFrequency.weekdays,
       keywords: ['pasaje', 'bus', 'buseta', 'trole', 'metro', 'ecovia']);
   static const lunch = CommitmentPreset(
-      key: 'lunch', title: 'Almuerzo campus', group: 'Alimentación', amount: 3, isDaily: true,
+      key: 'lunch', title: 'Almuerzo campus', group: 'Alimentación', amount: 3,
+      frequency: CommitmentFrequency.weekdays,
       keywords: ['almuerzo']);
   static const phone = CommitmentPreset(
       key: 'phone', title: 'Plan celular', group: 'Servicios', amount: 15, keywords: ['plan celular', 'recarga']);

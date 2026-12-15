@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'greenpocket'));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -46,6 +46,15 @@ class AppDatabase extends _$AppDatabase {
       // v6: destino del sobrante de cada día (A6).
       if (from < 6) {
         await m.addColumn(budgetCycles, budgetCycles.leftoverMode);
+      }
+      // v7: frecuencia de cada compromiso fijo (C9) y meta de ahorro (A7).
+      if (from < 7) {
+        await m.addColumn(cycleCommitments, cycleCommitments.frequency);
+        await m.addColumn(cycleCommitments, cycleCommitments.timesPerWeek);
+        await customStatement(
+          "UPDATE cycle_commitments SET frequency = 'daily' WHERE is_daily = 1",
+        );
+        await m.addColumn(budgetCycles, budgetCycles.savingsGoalCents);
       }
     },
     beforeOpen: (details) async {

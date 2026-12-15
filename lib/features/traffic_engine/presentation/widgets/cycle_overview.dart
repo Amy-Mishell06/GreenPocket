@@ -11,15 +11,19 @@ import '../../domain/entities/user_profile.dart';
 import '../providers/traffic_engine_provider.dart';
 import 'commitment_icon.dart';
 
-/// Pestaña "Mi ciclo": perfil, fechas, cómo se reparte el presupuesto,
+/// Pestaña "Presupuesto": perfil, fechas, cómo se reparte el presupuesto,
 /// compromisos fijos apartados y plan de compensación.
 class CycleOverview extends StatelessWidget {
   final VoidCallback onStartNew;
+
+  /// Abre la edición del presupuesto activo (C8).
+  final VoidCallback onEdit;
   final EdgeInsets padding;
 
   const CycleOverview({
     super.key,
     required this.onStartNew,
+    required this.onEdit,
     this.padding = EdgeInsets.zero,
   });
 
@@ -62,7 +66,11 @@ class CycleOverview extends StatelessWidget {
               child: FadeSlideIn(
                 key: ValueKey(c.id),
                 index: i + 2,
-                child: _CommitmentRow(commitment: c, days: cycle.totalDays),
+                child: _CommitmentRow(
+                  commitment: c,
+                  days: cycle.totalDays,
+                  start: cycle.startDate,
+                ),
               ),
             ),
         const SizedBox(height: 16),
@@ -91,6 +99,17 @@ class CycleOverview extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
+        if (!engine.cycleEnded) ...[
+          SizedBox(
+            width: double.infinity,
+            child: NeoButton(
+              label: 'Editar presupuesto',
+              icon: Icons.edit_rounded,
+              onPressed: onEdit,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         SizedBox(
           width: double.infinity,
           child: NeoButton(
@@ -291,8 +310,13 @@ class _StackedBar extends StatelessWidget {
 class _CommitmentRow extends StatelessWidget {
   final Commitment commitment;
   final int days;
+  final DateTime start;
 
-  const _CommitmentRow({required this.commitment, required this.days});
+  const _CommitmentRow({
+    required this.commitment,
+    required this.days,
+    required this.start,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -310,16 +334,17 @@ class _CommitmentRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(c.title, style: AppTextStyles.button),
-                if (c.isDaily)
+                if (c.isRecurring)
                   Text(
-                    '${MoneyFormatter.format(c.amount)}/día × $days días',
+                    '${c.frequencyLabel} · '
+                    '${MoneyFormatter.format(c.amount)} × ${c.timesIn(days, start: start)}',
                     style: AppTextStyles.label,
                   ),
               ],
             ),
           ),
           Text(
-            MoneyFormatter.format(c.totalFor(days)),
+            MoneyFormatter.format(c.totalFor(days, start: start)),
             style: AppTextStyles.button.copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
             ),

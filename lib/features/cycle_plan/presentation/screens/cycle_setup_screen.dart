@@ -7,6 +7,7 @@ import '../../../../core/utils/money_formatter.dart';
 import '../../../traffic_engine/domain/entities/budget_cycle.dart';
 import '../../../traffic_engine/domain/entities/commitment.dart';
 import '../../../traffic_engine/domain/entities/compensation_mode.dart';
+import '../../../traffic_engine/domain/entities/leftover_mode.dart';
 import '../../../traffic_engine/domain/entities/traffic_status.dart';
 import '../../../traffic_engine/domain/entities/user_profile.dart';
 import '../../../traffic_engine/presentation/providers/traffic_engine_provider.dart';
@@ -20,8 +21,17 @@ import '../../../traffic_engine/presentation/widgets/mochi_peek.dart';
 /// que precarga la duración, los montos rápidos y el plan de compensación.
 /// Todo se puede cambiar antes de empezar. El siguiente ciclo recuerda el
 /// perfil del anterior.
+///
+/// Con [editing] cambia el presupuesto activo (C8): monto, fecha de fin,
+/// compromisos y ajustes, sin perder los gastos ya registrados.
 class CycleSetupScreen extends StatefulWidget {
-  const CycleSetupScreen({super.key});
+  final bool editing;
+
+  const CycleSetupScreen({super.key, this.editing = false});
+
+  static Route<void> editRoute() => MaterialPageRoute<void>(
+        builder: (_) => const CycleSetupScreen(editing: true),
+      );
 
   @override
   State<CycleSetupScreen> createState() => _CycleSetupScreenState();
@@ -29,7 +39,9 @@ class CycleSetupScreen extends StatefulWidget {
 
 class _CycleSetupScreenState extends State<CycleSetupScreen> {
   final _budgetCtrl = TextEditingController();
+  final _goalCtrl = TextEditingController();
   UserProfile? _profile;
+  LeftoverMode _leftover = LeftoverMode.savings;
 
   /// Duración elegida entre las del perfil; null = fecha elegida a mano.
   int? _presetDays = 15;
@@ -39,8 +51,8 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
   bool _saving = false;
   String? _error;
 
-  /// Compromisos marcados: clave del sugerido → monto (editable).
-  final Map<String, double> _commitments = {};
+  /// Compromisos marcados: clave del sugerido → monto y frecuencia.
+  final Map<String, _Pick> _commitments = {};
 
   /// Desde qué parte de lo reservado se avisa (docs/05_PERFILES.md).
   static const double _heavyShare = 0.40;
@@ -51,11 +63,43 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
     final now = DateTime.now();
     _start = DateTime(now.year, now.month, now.day);
     _end = _endAfter(_presetDays!);
+    final engine = context.read<TrafficEngineProvider>();
+    final current = engine.cycle;
+    if (widget.editing && current != null) {
+      _loadCycle(current, engine.commitments);
+      return;
+    }
     // Nuevo ciclo: se recuerda el perfil del anterior.
-    final previous = context.read<TrafficEngineProvider>().cycle?.profile;
+    final previous = current?.profile;
     if (previous != null) _applyProfile(previous);
   }
 
+  /// C8: arranca con los valores del presupuesto activo.
+  void _loadCycle(BudgetCycle cycle, List<Commitment> commitments) {
+    final profile = cycle.profile ?? UserProfile.student;
+    _profile = profile;
+    _start = DateTime(
+      cycle.startDate.year,
+      cycle.startDate.month,
+      cycle.startDate.day,
+    );
+    _end = DateTime(cycle.endDate.year, cycle.endDate.month, cycle.endDate.day);
+    _presetDays = profile.cycleDays.contains(cycle.totalDays)
+        ? cycle.totalDays
+        : null;
+    _mode = cycle.mode;
+    _leftover = cycle.leftover;
+    _budgetCtrl.text = _amountText(cycle.budget);
+    if (cycle.savingsGoal > 0) _goalCtrl.text = _amountText(cycle.savingsGoal);
+    for (final c in commitments) {
+      final key = c.iconKey;
+      if (key == null || CommitmentPreset.byKey(key) == null) continue;
+      _commitments[key] = _Pick(c.amount, c.frequency, c.timesPerWeek);
+    }
+  }
+
+  static String _amountText(double v) =>
+      v.toStringAsFixed(v % 1 == 0 ? 0 : 2);
   void _applyProfile(UserProfile profile) {
     // Cada perfil sugiere otros pagos: se limpia la selección al cambiar.
     if (_profile != profile) _commitments.clear();
@@ -66,7 +110,7 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
   }
 
   void _setBudget(double amount) {
-    _budgetCtrl.text = amount.toStringAsFixed(amount % 1 == 0 ? 0 : 2);
+    _budgetCtrl.text = _amountText(amount);
     setState(() => _error = null);
   }
 
@@ -80,6 +124,7 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
   @override
   void dispose() {
     _budgetCtrl.dispose();
+    _goalCtrl.dispose();
     super.dispose();
   }
 
@@ -96,14 +141,16 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
   double? get _budget =>
       double.tryParse(_budgetCtrl.text.trim().replaceAll(',', '.'));
 
-  /// Lo que se aparta al empezar: los diarios cuentan por cada día del ciclo.
+  /// Meta de ahorro escrita (A7); 0 si está vacía.
+  double get _goal =>
+      double.tryParse(_goalCtrl.text.trim().replaceAll(',', '.')) ?? 0;
+
+  /// Lo que se aparta al empezar: cada compromiso según su frecuencia (C9).
   double get _reserved {
     var total = 0.0;
-    _commitments.forEach((key, amount) {
-      final preset = CommitmentPreset.byKey(key);
-      if (preset == null) return;
-      total += preset.isDaily ? amount * _days : amount;
-    });
+    for (final pick in _commitments.values) {
+      total += pick.total(_days, _start);
+    }
     return total;
   }
 
@@ -115,8 +162,9 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
           Commitment(
             id: uuid.v4(),
             title: preset.title,
-            amount: entry.value,
-            isDaily: preset.isDaily,
+            amount: entry.value.amount,
+            frequency: entry.value.frequency,
+            timesPerWeek: entry.value.timesPerWeek,
             iconKey: preset.key,
           ),
     ];
@@ -125,31 +173,43 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
   void _toggleCommitment(CommitmentPreset preset) {
     setState(() {
       if (_commitments.remove(preset.key) == null) {
-        _commitments[preset.key] = preset.amount;
+        _commitments[preset.key] = _Pick(preset.amount, preset.frequency, 3);
       }
       _error = null;
     });
   }
 
   Future<void> _editCommitment(CommitmentPreset preset) async {
-    final amount = await showDialog<double>(
+    final pick = await showDialog<_Pick>(
       context: context,
-      builder: (_) => _AmountDialog(
+      builder: (_) => _CommitmentDialog(
         preset: preset,
-        initial: _commitments[preset.key] ?? preset.amount,
+        initial:
+            _commitments[preset.key] ??
+            _Pick(preset.amount, preset.frequency, 3),
+        days: _days,
+        start: _start,
       ),
     );
-    if (amount != null && mounted) {
-      setState(() => _commitments[preset.key] = amount);
+    if (pick != null && mounted) {
+      setState(() => _commitments[preset.key] = pick);
     }
   }
 
 
+  /// Al editar, el presupuesto no puede terminar antes de hoy.
+  DateTime get _firstEnd {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return widget.editing && today.isAfter(_start) ? today : _start;
+  }
+
   Future<void> _pickEnd() async {
+    final first = _firstEnd;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _end,
-      firstDate: _start,
+      initialDate: _end.isBefore(first) ? first : _end,
+      firstDate: first,
       lastDate: DateTime(_start.year + 1, _start.month, _start.day),
       helpText: 'Último día del presupuesto',
     );
@@ -175,9 +235,25 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
       );
       return;
     }
+    final goal = _goal;
+    if (goal < 0 || (goal > 0 && _reserved + goal >= budget)) {
+      setState(
+        () => _error =
+            'Tu meta de ahorro no cabe en lo que queda después de los '
+            'compromisos. Prueba con una meta más baja.',
+      );
+      return;
+    }
+    if (widget.editing && _end.isBefore(_firstEnd)) {
+      setState(() => _error = 'El presupuesto no puede terminar antes de hoy.');
+      return;
+    }
     final engine = context.read<TrafficEngineProvider>();
     // Reemplazar un ciclo que sigue en curso cierra el actual: se confirma.
-    if (engine.hasCycle && !engine.cycleEnded && !await _confirmReplace()) {
+    if (!widget.editing &&
+        engine.hasCycle &&
+        !engine.cycleEnded &&
+        !await _confirmReplace()) {
       return;
     }
     if (!mounted) return;
@@ -189,14 +265,28 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
 
     final navigator = Navigator.of(context);
     try {
-      await engine.startCycle(
-        budget: budget,
-        start: _start,
-        end: _end,
-        mode: _mode,
-        profile: _profile,
-        commitments: _buildCommitments(),
-      );
+      if (widget.editing) {
+        await engine.updateCycle(
+          budget: budget,
+          end: _end,
+          mode: _mode,
+          profile: _profile,
+          commitments: _buildCommitments(),
+          leftover: _leftover,
+          savingsGoal: goal,
+        );
+      } else {
+        await engine.startCycle(
+          budget: budget,
+          start: _start,
+          end: _end,
+          mode: _mode,
+          profile: _profile,
+          commitments: _buildCommitments(),
+          leftover: _leftover,
+          savingsGoal: goal,
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -250,36 +340,48 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
   Widget build(BuildContext context) {
     final budget = _budget;
     final reserved = _reserved;
-    final spendable = budget == null ? null : budget - reserved;
+    final goal = _goal > 0 ? _goal : 0.0;
+    final spendable = budget == null ? null : budget - reserved - goal;
     final daily = budget != null && budget > 0 && spendable! > 0
         ? spendable / _days
         : null;
     final share = budget != null && budget > 0 ? reserved / budget : 0.0;
     final profile = _profile;
+    final editing = widget.editing;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tu presupuesto')),
+      appBar: AppBar(
+        title: Text(editing ? 'Editar presupuesto' : 'Tu presupuesto'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            Text('¿Cuál se parece más a ti?', style: AppTextStyles.title),
-            const SizedBox(height: 4),
-            Text(
-              'Ajustamos la duración, los montos y el plan a tu forma de gastar.',
-              style: AppTextStyles.label,
-            ),
-            const SizedBox(height: 12),
-            for (final (i, p) in UserProfile.values.indexed) ...[
-              FadeSlideIn(
-                index: i,
-                child: _ProfileOption(
-                  profile: p,
-                  selected: _profile == p,
-                  onTap: () => setState(() => _applyProfile(p)),
-                ),
+            if (editing)
+              Text(
+                'Cambia el monto, la fecha de fin o tus compromisos. '
+                'Los gastos que ya registraste se mantienen.',
+                style: AppTextStyles.label,
+              )
+            else ...[
+              Text('¿Cuál se parece más a ti?', style: AppTextStyles.title),
+              const SizedBox(height: 4),
+              Text(
+                'Ajustamos la duración, los montos y el plan a tu forma de gastar.',
+                style: AppTextStyles.label,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              for (final (i, p) in UserProfile.values.indexed) ...[
+                FadeSlideIn(
+                  index: i,
+                  child: _ProfileOption(
+                    profile: p,
+                    selected: _profile == p,
+                    onTap: () => setState(() => _applyProfile(p)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
             ],
             // El resto aparece al elegir un perfil, ya con sus valores sugeridos.
             if (profile != null) ...[
@@ -369,8 +471,9 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
                   index: i,
                   child: _CommitmentOption(
                     preset: preset,
-                    amount: _commitments[preset.key],
+                    pick: _commitments[preset.key],
                     days: _days,
+                    start: _start,
                     onTap: () => _toggleCommitment(preset),
                     onEdit: () => _editCommitment(preset),
                   ),
@@ -399,7 +502,48 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
               ],
               const SizedBox(height: 12),
               const _UnplannedExpensesNote(),
+              const SizedBox(height: 24),
+              Text('Meta de ahorro', style: AppTextStyles.button),
+              const SizedBox(height: 2),
+              Text(
+                'Opcional. Se aparta al empezar, como un compromiso fijo, '
+                'y baja tu cuota diaria.',
+                style: AppTextStyles.label,
+              ),
+              const SizedBox(height: 10),
+              NeoTextField(
+                controller: _goalCtrl,
+                label: 'Quiero ahorrar',
+                prefixText: '\$ ',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (_) => setState(() => _error = null),
+              ),
+              if (goal > 0) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Apartas ${MoneyFormatter.format(goal / _days)} por día '
+                  'para llegar a tu meta.',
+                  style: AppTextStyles.label,
+                ),
+              ],
               const SizedBox(height: 20),
+              Text(
+                '¿Qué hacemos con lo que te sobre cada día?',
+                style: AppTextStyles.button,
+              ),
+              const SizedBox(height: 8),
+              for (final l in LeftoverMode.values) ...[
+                _ChoiceOption(
+                  title: l.label,
+                  description: l.description,
+                  selected: _leftover == l,
+                  onTap: () => setState(() => _leftover = l),
+                ),
+                const SizedBox(height: 8),
+              ],
+              const SizedBox(height: 12),
               Text(
                 'Si te pasas, ¿cómo compensar?',
                 style: AppTextStyles.button,
@@ -428,9 +572,11 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('Cuota diaria', style: AppTextStyles.body),
-                            if (reserved > 0)
+                            if (reserved > 0 || goal > 0)
                               Text(
-                                'Ya sin tus compromisos fijos',
+                                goal > 0
+                                    ? 'Ya sin compromisos ni meta de ahorro'
+                                    : 'Ya sin tus compromisos fijos',
                                 style: AppTextStyles.label,
                               ),
                           ],
@@ -457,8 +603,14 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
               SizedBox(
                 width: double.infinity,
                 child: NeoButton(
-                  label: _saving ? 'Guardando…' : 'Crear presupuesto',
-                  icon: Icons.play_arrow_rounded,
+                  label: _saving
+                      ? 'Guardando…'
+                      : editing
+                      ? 'Guardar cambios'
+                      : 'Crear presupuesto',
+                  icon: editing
+                      ? Icons.check_rounded
+                      : Icons.play_arrow_rounded,
                   onPressed: _saving ? null : _save,
                 ),
               ),
@@ -530,6 +682,80 @@ class _ModeOption extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opción con radio, título y descripción (destino del sobrante, A6).
+class _ChoiceOption extends StatelessWidget {
+  final String title;
+  final String description;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ChoiceOption({
+    required this.title,
+    required this.description,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: NeoPressable(
+        onTap: onTap,
+        child: NeoCard(
+          backgroundColor: selected
+              ? AppColors.savingsPurple
+              : AppColors.surfaceCard,
+          padding: const EdgeInsets.all(14),
+          shadowOffset: selected ? 1 : 3,
+          borderRadius: 16,
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: AppColors.inkBorder,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppTextStyles.button),
+                    Text(description, style: AppTextStyles.label),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Monto y frecuencia elegidos para un compromiso (C9).
+class _Pick {
+  final double amount;
+  final CommitmentFrequency frequency;
+  final int timesPerWeek;
+
+  const _Pick(this.amount, this.frequency, this.timesPerWeek);
+
+  int times(int days, DateTime start) => Commitment.occurrences(
+    frequency,
+    days,
+    start: start,
+    timesPerWeek: timesPerWeek,
+  );
+
+  double total(int days, DateTime start) => amount * times(days, start);
+
+  String get label => Commitment.describe(frequency, timesPerWeek);
 }
 
 class _ProfileOption extends StatelessWidget {
@@ -606,37 +832,41 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// Un pago fijo sugerido: logo, nombre, monto y si está marcado.
+/// Un pago fijo sugerido: logo, nombre, monto, frecuencia y si está marcado.
 class _CommitmentOption extends StatelessWidget {
   final CommitmentPreset preset;
 
-  /// Monto elegido; null = no marcado.
-  final double? amount;
+  /// Monto y frecuencia elegidos; null = no marcado.
+  final _Pick? pick;
   final int days;
+  final DateTime start;
   final VoidCallback onTap;
   final VoidCallback onEdit;
 
   const _CommitmentOption({
     required this.preset,
-    required this.amount,
+    required this.pick,
     required this.days,
+    required this.start,
     required this.onTap,
     required this.onEdit,
   });
 
   @override
   Widget build(BuildContext context) {
-    final selected = amount != null;
-    final value = amount ?? preset.amount;
-    final price = preset.isDaily
-        ? '${MoneyFormatter.format(value)}/día'
-        : MoneyFormatter.format(value);
+    final selected = pick != null;
+    final value = pick ?? _Pick(preset.amount, preset.frequency, 3);
+    final once = value.frequency == CommitmentFrequency.once;
+    final price = once
+        ? MoneyFormatter.format(value.amount)
+        : '${MoneyFormatter.format(value.amount)} · ${value.label}';
+    final times = value.times(days, start);
 
     return Semantics(
       button: true,
       selected: selected,
       label: '${preset.title}, $price',
-      onLongPressHint: 'cambiar el monto',
+      onLongPressHint: 'cambiar el monto y la frecuencia',
       excludeSemantics: true,
       child: NeoPressable(
         onTap: onTap,
@@ -658,8 +888,9 @@ class _CommitmentOption extends StatelessWidget {
                   children: [
                     Text(preset.title, style: AppTextStyles.button),
                     Text(
-                      preset.isDaily && selected
-                          ? '$price · ${MoneyFormatter.format(value * days)} en $days días'
+                      !once && selected
+                          ? '$price · ${MoneyFormatter.format(value.total(days, start))} '
+                                '($times ${times == 1 ? 'vez' : 'veces'})'
                           : price,
                       style: AppTextStyles.label.copyWith(
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -671,7 +902,7 @@ class _CommitmentOption extends StatelessWidget {
               if (selected)
                 IconButton(
                   onPressed: onEdit,
-                  tooltip: 'Cambiar monto',
+                  tooltip: 'Cambiar monto y frecuencia',
                   icon: const Icon(Icons.edit_rounded, size: 20),
                   color: AppColors.inkBorder,
                   visualDensity: VisualDensity.compact,
@@ -786,22 +1017,31 @@ class _HeavyCommitmentsWarning extends StatelessWidget {
   }
 }
 
-/// Cambia el monto de un compromiso. Es dueño de su controlador para que
-/// este viva hasta que termine la animación de cierre del diálogo.
-class _AmountDialog extends StatefulWidget {
+/// Cambia el monto y la frecuencia de un compromiso (C9). Es dueño de su
+/// controlador para que este viva hasta que termine la animación de cierre.
+class _CommitmentDialog extends StatefulWidget {
   final CommitmentPreset preset;
-  final double initial;
+  final _Pick initial;
+  final int days;
+  final DateTime start;
 
-  const _AmountDialog({required this.preset, required this.initial});
+  const _CommitmentDialog({
+    required this.preset,
+    required this.initial,
+    required this.days,
+    required this.start,
+  });
 
   @override
-  State<_AmountDialog> createState() => _AmountDialogState();
+  State<_CommitmentDialog> createState() => _CommitmentDialogState();
 }
 
-class _AmountDialogState extends State<_AmountDialog> {
+class _CommitmentDialogState extends State<_CommitmentDialog> {
   late final _ctrl = TextEditingController(
-    text: widget.initial.toStringAsFixed(2),
+    text: widget.initial.amount.toStringAsFixed(2),
   );
+  late CommitmentFrequency _frequency = widget.initial.frequency;
+  late int _timesPerWeek = widget.initial.timesPerWeek;
 
   @override
   void dispose() {
@@ -809,14 +1049,22 @@ class _AmountDialogState extends State<_AmountDialog> {
     super.dispose();
   }
 
+  double? get _amount =>
+      double.tryParse(_ctrl.text.trim().replaceAll(',', '.'));
+
   void _submit() {
-    final v = double.tryParse(_ctrl.text.trim().replaceAll(',', '.'));
-    if (v != null && v > 0) Navigator.of(context).pop(v);
+    final v = _amount;
+    if (v != null && v > 0) {
+      Navigator.of(context).pop(_Pick(v, _frequency, _timesPerWeek));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final preset = widget.preset;
+    final once = _frequency == CommitmentFrequency.once;
+    final pick = _Pick(_amount ?? 0, _frequency, _timesPerWeek);
+    final times = pick.times(widget.days, widget.start);
     return AlertDialog(
       backgroundColor: AppColors.backgroundCanvas,
       shape: RoundedRectangleBorder(
@@ -830,13 +1078,75 @@ class _AmountDialogState extends State<_AmountDialog> {
           Expanded(child: Text(preset.title, style: AppTextStyles.title)),
         ],
       ),
-      content: NeoTextField(
-        controller: _ctrl,
-        label: preset.isDaily ? 'Monto por día' : 'Monto total',
-        prefixText: '\$ ',
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _submit(),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('¿Cada cuánto lo pagas?', style: AppTextStyles.button),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in CommitmentFrequency.values)
+                  NeoChip(
+                    label: f.label,
+                    selected: _frequency == f,
+                    onTap: () => setState(() => _frequency = f),
+                  ),
+              ],
+            ),
+            if (_frequency == CommitmentFrequency.perWeek) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Menos días',
+                    onPressed: _timesPerWeek > 1
+                        ? () => setState(() => _timesPerWeek--)
+                        : null,
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                  ),
+                  Expanded(
+                    child: Text(
+                      Commitment.describe(_frequency, _timesPerWeek),
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.body,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Más días',
+                    onPressed: _timesPerWeek < 6
+                        ? () => setState(() => _timesPerWeek++)
+                        : null,
+                    icon: const Icon(Icons.add_circle_outline_rounded),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            NeoTextField(
+              controller: _ctrl,
+              label: once ? 'Monto total' : 'Monto cada vez',
+              prefixText: '\$ ',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _submit(),
+            ),
+            if (!once && (_amount ?? 0) > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                '$times ${times == 1 ? 'vez' : 'veces'} en ${widget.days} días · '
+                'apartas ${MoneyFormatter.format(pick.total(widget.days, widget.start))}',
+                style: AppTextStyles.label,
+              ),
+            ],
+          ],
+        ),
       ),
       actions: [
         TextButton(

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../../core/database/app_database.dart';
 import '../../../../core/database/daos/cycles_dao.dart';
 import '../../../../core/session/owner_scope.dart';
 import '../../domain/entities/budget_cycle.dart';
@@ -31,6 +32,24 @@ class BudgetRepositoryImpl implements IBudgetRepository {
       cycle.toCompanion().copyWith(ownerId: Value(ownerId)),
       [for (final c in commitments) c.toCompanion(cycle.id)],
       ownerId,
+    );
+  }
+
+  @override
+  Future<void> updateCycle(BudgetCycle cycle, {List<Commitment> commitments = const []}) {
+    final row = cycle.toCompanion();
+    return _dao.updateCycle(
+      cycle.id,
+      BudgetCyclesCompanion(
+        budgetCents: row.budgetCents,
+        endDate: row.endDate,
+        compensationMode: row.compensationMode,
+        profile: row.profile,
+        reservedCents: row.reservedCents,
+        leftoverMode: row.leftoverMode,
+        savingsGoalCents: row.savingsGoalCents,
+      ),
+      [for (final c in commitments) c.toCompanion(cycle.id)],
     );
   }
 

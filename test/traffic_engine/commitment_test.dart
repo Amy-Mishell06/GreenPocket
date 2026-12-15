@@ -20,7 +20,7 @@ void main() {
     id: 'b',
     title: 'Pasaje',
     amount: 1.25,
-    isDaily: true,
+    frequency: CommitmentFrequency.daily,
     iconKey: 'bus',
   );
 

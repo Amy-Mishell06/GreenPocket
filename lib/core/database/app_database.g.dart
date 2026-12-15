@@ -174,6 +174,18 @@ class $BudgetCyclesTable extends BudgetCycles
     requiredDuringInsert: false,
     defaultValue: const Constant('savings'),
   );
+  static const VerificationMeta _savingsGoalCentsMeta = const VerificationMeta(
+    'savingsGoalCents',
+  );
+  @override
+  late final GeneratedColumn<int> savingsGoalCents = GeneratedColumn<int>(
+    'savings_goal_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -190,6 +202,7 @@ class $BudgetCyclesTable extends BudgetCycles
     isActive,
     ownerId,
     leftoverMode,
+    savingsGoalCents,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -304,6 +317,15 @@ class $BudgetCyclesTable extends BudgetCycles
         ),
       );
     }
+    if (data.containsKey('savings_goal_cents')) {
+      context.handle(
+        _savingsGoalCentsMeta,
+        savingsGoalCents.isAcceptableOrUnknown(
+          data['savings_goal_cents']!,
+          _savingsGoalCentsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -369,6 +391,10 @@ class $BudgetCyclesTable extends BudgetCycles
         DriftSqlType.string,
         data['${effectivePrefix}leftover_mode'],
       )!,
+      savingsGoalCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}savings_goal_cents'],
+      )!,
     );
   }
 
@@ -410,6 +436,9 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
   /// savings | nextDays (v6, A6, ver LeftoverMode): destino de lo que
   /// sobra cada día. Los ciclos anteriores quedan en savings.
   final String leftoverMode;
+
+  /// Meta de ahorro apartada al inicio, en centavos (v7, A7).
+  final int savingsGoalCents;
   const CycleRow({
     required this.createdAt,
     required this.updatedAt,
@@ -425,6 +454,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     required this.isActive,
     this.ownerId,
     required this.leftoverMode,
+    required this.savingsGoalCents,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -449,6 +479,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       map['owner_id'] = Variable<String>(ownerId);
     }
     map['leftover_mode'] = Variable<String>(leftoverMode);
+    map['savings_goal_cents'] = Variable<int>(savingsGoalCents);
     return map;
   }
 
@@ -474,6 +505,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           ? const Value.absent()
           : Value(ownerId),
       leftoverMode: Value(leftoverMode),
+      savingsGoalCents: Value(savingsGoalCents),
     );
   }
 
@@ -497,6 +529,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       isActive: serializer.fromJson<bool>(json['isActive']),
       ownerId: serializer.fromJson<String?>(json['ownerId']),
       leftoverMode: serializer.fromJson<String>(json['leftoverMode']),
+      savingsGoalCents: serializer.fromJson<int>(json['savingsGoalCents']),
     );
   }
   @override
@@ -517,6 +550,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       'isActive': serializer.toJson<bool>(isActive),
       'ownerId': serializer.toJson<String?>(ownerId),
       'leftoverMode': serializer.toJson<String>(leftoverMode),
+      'savingsGoalCents': serializer.toJson<int>(savingsGoalCents),
     };
   }
 
@@ -535,6 +569,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     bool? isActive,
     Value<String?> ownerId = const Value.absent(),
     String? leftoverMode,
+    int? savingsGoalCents,
   }) => CycleRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -550,6 +585,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     isActive: isActive ?? this.isActive,
     ownerId: ownerId.present ? ownerId.value : this.ownerId,
     leftoverMode: leftoverMode ?? this.leftoverMode,
+    savingsGoalCents: savingsGoalCents ?? this.savingsGoalCents,
   );
   CycleRow copyWithCompanion(BudgetCyclesCompanion data) {
     return CycleRow(
@@ -575,6 +611,9 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       leftoverMode: data.leftoverMode.present
           ? data.leftoverMode.value
           : this.leftoverMode,
+      savingsGoalCents: data.savingsGoalCents.present
+          ? data.savingsGoalCents.value
+          : this.savingsGoalCents,
     );
   }
 
@@ -594,7 +633,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           ..write('reservedCents: $reservedCents, ')
           ..write('isActive: $isActive, ')
           ..write('ownerId: $ownerId, ')
-          ..write('leftoverMode: $leftoverMode')
+          ..write('leftoverMode: $leftoverMode, ')
+          ..write('savingsGoalCents: $savingsGoalCents')
           ..write(')'))
         .toString();
   }
@@ -615,6 +655,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     isActive,
     ownerId,
     leftoverMode,
+    savingsGoalCents,
   );
   @override
   bool operator ==(Object other) =>
@@ -633,7 +674,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           other.reservedCents == this.reservedCents &&
           other.isActive == this.isActive &&
           other.ownerId == this.ownerId &&
-          other.leftoverMode == this.leftoverMode);
+          other.leftoverMode == this.leftoverMode &&
+          other.savingsGoalCents == this.savingsGoalCents);
 }
 
 class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
@@ -651,6 +693,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
   final Value<bool> isActive;
   final Value<String?> ownerId;
   final Value<String> leftoverMode;
+  final Value<int> savingsGoalCents;
   final Value<int> rowid;
   const BudgetCyclesCompanion({
     this.createdAt = const Value.absent(),
@@ -667,6 +710,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     this.isActive = const Value.absent(),
     this.ownerId = const Value.absent(),
     this.leftoverMode = const Value.absent(),
+    this.savingsGoalCents = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BudgetCyclesCompanion.insert({
@@ -684,6 +728,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     this.isActive = const Value.absent(),
     this.ownerId = const Value.absent(),
     this.leftoverMode = const Value.absent(),
+    this.savingsGoalCents = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        budgetCents = Value(budgetCents),
@@ -704,6 +749,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Expression<bool>? isActive,
     Expression<String>? ownerId,
     Expression<String>? leftoverMode,
+    Expression<int>? savingsGoalCents,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -721,6 +767,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       if (isActive != null) 'is_active': isActive,
       if (ownerId != null) 'owner_id': ownerId,
       if (leftoverMode != null) 'leftover_mode': leftoverMode,
+      if (savingsGoalCents != null) 'savings_goal_cents': savingsGoalCents,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -740,6 +787,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Value<bool>? isActive,
     Value<String?>? ownerId,
     Value<String>? leftoverMode,
+    Value<int>? savingsGoalCents,
     Value<int>? rowid,
   }) {
     return BudgetCyclesCompanion(
@@ -757,6 +805,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       isActive: isActive ?? this.isActive,
       ownerId: ownerId ?? this.ownerId,
       leftoverMode: leftoverMode ?? this.leftoverMode,
+      savingsGoalCents: savingsGoalCents ?? this.savingsGoalCents,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -806,6 +855,9 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     if (leftoverMode.present) {
       map['leftover_mode'] = Variable<String>(leftoverMode.value);
     }
+    if (savingsGoalCents.present) {
+      map['savings_goal_cents'] = Variable<int>(savingsGoalCents.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -829,6 +881,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
           ..write('isActive: $isActive, ')
           ..write('ownerId: $ownerId, ')
           ..write('leftoverMode: $leftoverMode, ')
+          ..write('savingsGoalCents: $savingsGoalCents, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2527,6 +2580,30 @@ class $CycleCommitmentsTable extends CycleCommitments
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('once'),
+  );
+  static const VerificationMeta _timesPerWeekMeta = const VerificationMeta(
+    'timesPerWeek',
+  );
+  @override
+  late final GeneratedColumn<int> timesPerWeek = GeneratedColumn<int>(
+    'times_per_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(3),
+  );
   static const VerificationMeta _iconKeyMeta = const VerificationMeta(
     'iconKey',
   );
@@ -2549,6 +2626,8 @@ class $CycleCommitmentsTable extends CycleCommitments
     title,
     amountCents,
     isDaily,
+    frequency,
+    timesPerWeek,
     iconKey,
   ];
   @override
@@ -2625,6 +2704,21 @@ class $CycleCommitmentsTable extends CycleCommitments
         isDaily.isAcceptableOrUnknown(data['is_daily']!, _isDailyMeta),
       );
     }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    }
+    if (data.containsKey('times_per_week')) {
+      context.handle(
+        _timesPerWeekMeta,
+        timesPerWeek.isAcceptableOrUnknown(
+          data['times_per_week']!,
+          _timesPerWeekMeta,
+        ),
+      );
+    }
     if (data.containsKey('icon_key')) {
       context.handle(
         _iconKeyMeta,
@@ -2676,6 +2770,14 @@ class $CycleCommitmentsTable extends CycleCommitments
         DriftSqlType.bool,
         data['${effectivePrefix}is_daily'],
       )!,
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      )!,
+      timesPerWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}times_per_week'],
+      )!,
       iconKey: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}icon_key'],
@@ -2698,9 +2800,18 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
   final String cycleId;
   final String title;
 
-  /// Monto del ciclo, o por día si [isDaily], en centavos.
+  /// Monto del ciclo (frecuencia once) o de cada vez que se paga, en centavos.
   final int amountCents;
+
+  /// Se mantiene para filas y respaldos viejos: true = [frequency] daily.
   final bool isDaily;
+
+  /// once | daily | weekdays | weekly | perWeek (v7, C9, ver
+  /// CommitmentFrequency).
+  final String frequency;
+
+  /// Días por semana cuando [frequency] es perWeek (v7, C9).
+  final int timesPerWeek;
 
   /// Ícono del catálogo (spotify, netflix, bus…); null = genérico.
   final String? iconKey;
@@ -2714,6 +2825,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     required this.title,
     required this.amountCents,
     required this.isDaily,
+    required this.frequency,
+    required this.timesPerWeek,
     this.iconKey,
   });
   @override
@@ -2730,6 +2843,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     map['title'] = Variable<String>(title);
     map['amount_cents'] = Variable<int>(amountCents);
     map['is_daily'] = Variable<bool>(isDaily);
+    map['frequency'] = Variable<String>(frequency);
+    map['times_per_week'] = Variable<int>(timesPerWeek);
     if (!nullToAbsent || iconKey != null) {
       map['icon_key'] = Variable<String>(iconKey);
     }
@@ -2749,6 +2864,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
       title: Value(title),
       amountCents: Value(amountCents),
       isDaily: Value(isDaily),
+      frequency: Value(frequency),
+      timesPerWeek: Value(timesPerWeek),
       iconKey: iconKey == null && nullToAbsent
           ? const Value.absent()
           : Value(iconKey),
@@ -2770,6 +2887,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
       title: serializer.fromJson<String>(json['title']),
       amountCents: serializer.fromJson<int>(json['amountCents']),
       isDaily: serializer.fromJson<bool>(json['isDaily']),
+      frequency: serializer.fromJson<String>(json['frequency']),
+      timesPerWeek: serializer.fromJson<int>(json['timesPerWeek']),
       iconKey: serializer.fromJson<String?>(json['iconKey']),
     );
   }
@@ -2786,6 +2905,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
       'title': serializer.toJson<String>(title),
       'amountCents': serializer.toJson<int>(amountCents),
       'isDaily': serializer.toJson<bool>(isDaily),
+      'frequency': serializer.toJson<String>(frequency),
+      'timesPerWeek': serializer.toJson<int>(timesPerWeek),
       'iconKey': serializer.toJson<String?>(iconKey),
     };
   }
@@ -2800,6 +2921,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     String? title,
     int? amountCents,
     bool? isDaily,
+    String? frequency,
+    int? timesPerWeek,
     Value<String?> iconKey = const Value.absent(),
   }) => CommitmentRow(
     createdAt: createdAt ?? this.createdAt,
@@ -2811,6 +2934,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     title: title ?? this.title,
     amountCents: amountCents ?? this.amountCents,
     isDaily: isDaily ?? this.isDaily,
+    frequency: frequency ?? this.frequency,
+    timesPerWeek: timesPerWeek ?? this.timesPerWeek,
     iconKey: iconKey.present ? iconKey.value : this.iconKey,
   );
   CommitmentRow copyWithCompanion(CycleCommitmentsCompanion data) {
@@ -2826,6 +2951,10 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
           ? data.amountCents.value
           : this.amountCents,
       isDaily: data.isDaily.present ? data.isDaily.value : this.isDaily,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      timesPerWeek: data.timesPerWeek.present
+          ? data.timesPerWeek.value
+          : this.timesPerWeek,
       iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
     );
   }
@@ -2842,6 +2971,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
           ..write('title: $title, ')
           ..write('amountCents: $amountCents, ')
           ..write('isDaily: $isDaily, ')
+          ..write('frequency: $frequency, ')
+          ..write('timesPerWeek: $timesPerWeek, ')
           ..write('iconKey: $iconKey')
           ..write(')'))
         .toString();
@@ -2858,6 +2989,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
     title,
     amountCents,
     isDaily,
+    frequency,
+    timesPerWeek,
     iconKey,
   );
   @override
@@ -2873,6 +3006,8 @@ class CommitmentRow extends DataClass implements Insertable<CommitmentRow> {
           other.title == this.title &&
           other.amountCents == this.amountCents &&
           other.isDaily == this.isDaily &&
+          other.frequency == this.frequency &&
+          other.timesPerWeek == this.timesPerWeek &&
           other.iconKey == this.iconKey);
 }
 
@@ -2886,6 +3021,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
   final Value<String> title;
   final Value<int> amountCents;
   final Value<bool> isDaily;
+  final Value<String> frequency;
+  final Value<int> timesPerWeek;
   final Value<String?> iconKey;
   final Value<int> rowid;
   const CycleCommitmentsCompanion({
@@ -2898,6 +3035,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     this.title = const Value.absent(),
     this.amountCents = const Value.absent(),
     this.isDaily = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.timesPerWeek = const Value.absent(),
     this.iconKey = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -2911,6 +3050,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     required String title,
     required int amountCents,
     this.isDaily = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.timesPerWeek = const Value.absent(),
     this.iconKey = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -2927,6 +3068,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     Expression<String>? title,
     Expression<int>? amountCents,
     Expression<bool>? isDaily,
+    Expression<String>? frequency,
+    Expression<int>? timesPerWeek,
     Expression<String>? iconKey,
     Expression<int>? rowid,
   }) {
@@ -2940,6 +3083,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
       if (title != null) 'title': title,
       if (amountCents != null) 'amount_cents': amountCents,
       if (isDaily != null) 'is_daily': isDaily,
+      if (frequency != null) 'frequency': frequency,
+      if (timesPerWeek != null) 'times_per_week': timesPerWeek,
       if (iconKey != null) 'icon_key': iconKey,
       if (rowid != null) 'rowid': rowid,
     });
@@ -2955,6 +3100,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     Value<String>? title,
     Value<int>? amountCents,
     Value<bool>? isDaily,
+    Value<String>? frequency,
+    Value<int>? timesPerWeek,
     Value<String?>? iconKey,
     Value<int>? rowid,
   }) {
@@ -2968,6 +3115,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
       title: title ?? this.title,
       amountCents: amountCents ?? this.amountCents,
       isDaily: isDaily ?? this.isDaily,
+      frequency: frequency ?? this.frequency,
+      timesPerWeek: timesPerWeek ?? this.timesPerWeek,
       iconKey: iconKey ?? this.iconKey,
       rowid: rowid ?? this.rowid,
     );
@@ -3003,6 +3152,12 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
     if (isDaily.present) {
       map['is_daily'] = Variable<bool>(isDaily.value);
     }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (timesPerWeek.present) {
+      map['times_per_week'] = Variable<int>(timesPerWeek.value);
+    }
     if (iconKey.present) {
       map['icon_key'] = Variable<String>(iconKey.value);
     }
@@ -3024,6 +3179,8 @@ class CycleCommitmentsCompanion extends UpdateCompanion<CommitmentRow> {
           ..write('title: $title, ')
           ..write('amountCents: $amountCents, ')
           ..write('isDaily: $isDaily, ')
+          ..write('frequency: $frequency, ')
+          ..write('timesPerWeek: $timesPerWeek, ')
           ..write('iconKey: $iconKey, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3071,6 +3228,7 @@ typedef $$BudgetCyclesTableCreateCompanionBuilder =
       Value<bool> isActive,
       Value<String?> ownerId,
       Value<String> leftoverMode,
+      Value<int> savingsGoalCents,
       Value<int> rowid,
     });
 typedef $$BudgetCyclesTableUpdateCompanionBuilder =
@@ -3089,6 +3247,7 @@ typedef $$BudgetCyclesTableUpdateCompanionBuilder =
       Value<bool> isActive,
       Value<String?> ownerId,
       Value<String> leftoverMode,
+      Value<int> savingsGoalCents,
       Value<int> rowid,
     });
 
@@ -3211,6 +3370,11 @@ class $$BudgetCyclesTableFilterComposer
 
   ColumnFilters<String> get leftoverMode => $composableBuilder(
     column: $table.leftoverMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get savingsGoalCents => $composableBuilder(
+    column: $table.savingsGoalCents,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3343,6 +3507,11 @@ class $$BudgetCyclesTableOrderingComposer
     column: $table.leftoverMode,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get savingsGoalCents => $composableBuilder(
+    column: $table.savingsGoalCents,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BudgetCyclesTableAnnotationComposer
@@ -3401,6 +3570,11 @@ class $$BudgetCyclesTableAnnotationComposer
 
   GeneratedColumn<String> get leftoverMode => $composableBuilder(
     column: $table.leftoverMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get savingsGoalCents => $composableBuilder(
+    column: $table.savingsGoalCents,
     builder: (column) => column,
   );
 
@@ -3497,6 +3671,7 @@ class $$BudgetCyclesTableTableManager
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> ownerId = const Value.absent(),
                 Value<String> leftoverMode = const Value.absent(),
+                Value<int> savingsGoalCents = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion(
                 createdAt: createdAt,
@@ -3513,6 +3688,7 @@ class $$BudgetCyclesTableTableManager
                 isActive: isActive,
                 ownerId: ownerId,
                 leftoverMode: leftoverMode,
+                savingsGoalCents: savingsGoalCents,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3531,6 +3707,7 @@ class $$BudgetCyclesTableTableManager
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> ownerId = const Value.absent(),
                 Value<String> leftoverMode = const Value.absent(),
+                Value<int> savingsGoalCents = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion.insert(
                 createdAt: createdAt,
@@ -3547,6 +3724,7 @@ class $$BudgetCyclesTableTableManager
                 isActive: isActive,
                 ownerId: ownerId,
                 leftoverMode: leftoverMode,
+                savingsGoalCents: savingsGoalCents,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4492,6 +4670,8 @@ typedef $$CycleCommitmentsTableCreateCompanionBuilder =
       required String title,
       required int amountCents,
       Value<bool> isDaily,
+      Value<String> frequency,
+      Value<int> timesPerWeek,
       Value<String?> iconKey,
       Value<int> rowid,
     });
@@ -4506,6 +4686,8 @@ typedef $$CycleCommitmentsTableUpdateCompanionBuilder =
       Value<String> title,
       Value<int> amountCents,
       Value<bool> isDaily,
+      Value<String> frequency,
+      Value<int> timesPerWeek,
       Value<String?> iconKey,
       Value<int> rowid,
     });
@@ -4583,6 +4765,16 @@ class $$CycleCommitmentsTableFilterComposer
 
   ColumnFilters<bool> get isDaily => $composableBuilder(
     column: $table.isDaily,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timesPerWeek => $composableBuilder(
+    column: $table.timesPerWeek,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4664,6 +4856,16 @@ class $$CycleCommitmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timesPerWeek => $composableBuilder(
+    column: $table.timesPerWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get iconKey => $composableBuilder(
     column: $table.iconKey,
     builder: (column) => ColumnOrderings(column),
@@ -4727,6 +4929,14 @@ class $$CycleCommitmentsTableAnnotationComposer
 
   GeneratedColumn<bool> get isDaily =>
       $composableBuilder(column: $table.isDaily, builder: (column) => column);
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<int> get timesPerWeek => $composableBuilder(
+    column: $table.timesPerWeek,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get iconKey =>
       $composableBuilder(column: $table.iconKey, builder: (column) => column);
@@ -4794,6 +5004,8 @@ class $$CycleCommitmentsTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<int> amountCents = const Value.absent(),
                 Value<bool> isDaily = const Value.absent(),
+                Value<String> frequency = const Value.absent(),
+                Value<int> timesPerWeek = const Value.absent(),
                 Value<String?> iconKey = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CycleCommitmentsCompanion(
@@ -4806,6 +5018,8 @@ class $$CycleCommitmentsTableTableManager
                 title: title,
                 amountCents: amountCents,
                 isDaily: isDaily,
+                frequency: frequency,
+                timesPerWeek: timesPerWeek,
                 iconKey: iconKey,
                 rowid: rowid,
               ),
@@ -4820,6 +5034,8 @@ class $$CycleCommitmentsTableTableManager
                 required String title,
                 required int amountCents,
                 Value<bool> isDaily = const Value.absent(),
+                Value<String> frequency = const Value.absent(),
+                Value<int> timesPerWeek = const Value.absent(),
                 Value<String?> iconKey = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CycleCommitmentsCompanion.insert(
@@ -4832,6 +5048,8 @@ class $$CycleCommitmentsTableTableManager
                 title: title,
                 amountCents: amountCents,
                 isDaily: isDaily,
+                frequency: frequency,
+                timesPerWeek: timesPerWeek,
                 iconKey: iconKey,
                 rowid: rowid,
               ),

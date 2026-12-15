@@ -253,33 +253,87 @@ class TrafficEngineProvider extends ChangeNotifier {
     LeftoverMode leftover = LeftoverMode.savings,
     double savingsGoal = 0,
   }) {
-    final cycle = BudgetCycle(
-      id: _uuid.v4(),
+    return _budgetRepository.startCycle(
+      _buildCycle(
+        id: _uuid.v4(),
+        budget: budget,
+        start: start,
+        end: end,
+        mode: mode,
+        profile: profile,
+        commitments: commitments,
+        leftover: leftover,
+        savingsGoal: savingsGoal,
+      ),
+      commitments: commitments,
+    );
+  }
+
+  /// Cambia el presupuesto activo sin perder sus gastos (C8). La fecha de
+  /// inicio no cambia; la de fin no puede quedar antes de hoy.
+  Future<void> updateCycle({
+    required double budget,
+    required DateTime end,
+    required CompensationMode mode,
+    UserProfile? profile,
+    List<Commitment> commitments = const [],
+    LeftoverMode leftover = LeftoverMode.savings,
+    double savingsGoal = 0,
+  }) async {
+    final current = _cycle;
+    if (current == null) return;
+    final today = BudgetCycle.dateOnly(_clock());
+    final lastDay = BudgetCycle.dateOnly(end).isBefore(today)
+        ? DateTime(today.year, today.month, today.day)
+        : end;
+    await _budgetRepository.updateCycle(
+      _buildCycle(
+        id: current.id,
+        budget: budget,
+        start: current.startDate,
+        end: lastDay,
+        mode: mode,
+        profile: profile ?? current.profile,
+        commitments: commitments,
+        leftover: leftover,
+        savingsGoal: savingsGoal,
+      ),
+      commitments: commitments,
+    );
+  }
+
+  BudgetCycle _buildCycle({
+    required String id,
+    required double budget,
+    required DateTime start,
+    required DateTime end,
+    required CompensationMode mode,
+    required UserProfile? profile,
+    required List<Commitment> commitments,
+    required LeftoverMode leftover,
+    required double savingsGoal,
+  }) {
+    final days = BudgetCycle(
+      id: id,
+      budget: budget,
+      startDate: start,
+      endDate: end,
+    ).totalDays;
+    final reserved = commitments.fold<double>(
+      0,
+      (sum, c) => sum + c.totalFor(days, start: start),
+    );
+    final free = budget - reserved > 0 ? budget - reserved : 0.0;
+    return BudgetCycle(
+      id: id,
       budget: budget,
       startDate: start,
       endDate: end,
       mode: mode,
       profile: profile,
-    );
-    final reserved = commitments.fold<double>(
-      0,
-      (sum, c) => sum + c.totalFor(cycle.totalDays),
-    );
-    final free = budget - reserved > 0 ? budget - reserved : 0.0;
-    final goal = savingsGoal.clamp(0, free).toDouble();
-    return _budgetRepository.startCycle(
-      BudgetCycle(
-        id: cycle.id,
-        budget: budget,
-        startDate: start,
-        endDate: end,
-        mode: mode,
-        profile: profile,
-        reserved: reserved,
-        leftover: leftover,
-        savingsGoal: goal,
-      ),
-      commitments: commitments,
+      reserved: reserved,
+      leftover: leftover,
+      savingsGoal: savingsGoal.clamp(0, free).toDouble(),
     );
   }
 

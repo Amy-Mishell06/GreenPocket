@@ -18,9 +18,18 @@ class CycleCommitments extends Table with SyncColumns {
   TextColumn get cycleId => text().references(BudgetCycles, #id)();
   TextColumn get title => text()();
 
-  /// Monto del ciclo, o por día si [isDaily], en centavos.
+  /// Monto del ciclo (frecuencia once) o de cada vez que se paga, en centavos.
   IntColumn get amountCents => integer()();
+
+  /// Se mantiene para filas y respaldos viejos: true = [frequency] daily.
   BoolColumn get isDaily => boolean().withDefault(const Constant(false))();
+
+  /// once | daily | weekdays | weekly | perWeek (v7, C9, ver
+  /// CommitmentFrequency).
+  TextColumn get frequency => text().withDefault(const Constant('once'))();
+
+  /// Días por semana cuando [frequency] es perWeek (v7, C9).
+  IntColumn get timesPerWeek => integer().withDefault(const Constant(3))();
 
   /// Ícono del catálogo (spotify, netflix, bus…); null = genérico.
   TextColumn get iconKey => text().nullable()();
@@ -60,6 +69,10 @@ class BudgetCycles extends Table with SyncColumns {
   /// sobra cada día. Los ciclos anteriores quedan en savings.
   TextColumn get leftoverMode =>
       text().withDefault(const Constant('savings'))();
+
+  /// Meta de ahorro apartada al inicio, en centavos (v7, A7).
+  IntColumn get savingsGoalCents =>
+      integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};
