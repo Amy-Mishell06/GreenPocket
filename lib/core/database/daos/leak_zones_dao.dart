@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../app_database.dart';
+import '../owner_filter.dart';
 import '../tables.dart';
 
 part 'leak_zones_dao.g.dart';
@@ -10,11 +11,14 @@ class LeakZonesDao extends DatabaseAccessor<AppDatabase>
     with _$LeakZonesDaoMixin {
   LeakZonesDao(super.attachedDatabase);
 
-  Stream<List<LeakZoneRow>> watchAll() =>
-      (select(leakZones)..where((z) => z.deletedAt.isNull())).watch();
+  /// Zonas de [ownerId]; null = datos sin cuenta (A8).
+  Stream<List<LeakZoneRow>> watchAll({String? ownerId}) => (select(leakZones)
+        ..where((z) => z.deletedAt.isNull() & ownedBy(z.ownerId, ownerId)))
+      .watch();
 
-  Future<List<LeakZoneRow>> getAll() =>
-      (select(leakZones)..where((z) => z.deletedAt.isNull())).get();
+  Future<List<LeakZoneRow>> getAll({String? ownerId}) => (select(leakZones)
+        ..where((z) => z.deletedAt.isNull() & ownedBy(z.ownerId, ownerId)))
+      .get();
 
   Future<void> upsert(LeakZonesCompanion zone) =>
       into(leakZones).insertOnConflictUpdate(zone);

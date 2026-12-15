@@ -151,6 +151,17 @@ class $BudgetCyclesTable extends BudgetCycles
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -165,6 +176,7 @@ class $BudgetCyclesTable extends BudgetCycles
     profile,
     reservedCents,
     isActive,
+    ownerId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -264,6 +276,12 @@ class $BudgetCyclesTable extends BudgetCycles
         isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
       );
     }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    }
     return context;
   }
 
@@ -321,6 +339,10 @@ class $BudgetCyclesTable extends BudgetCycles
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      ),
     );
   }
 
@@ -355,6 +377,9 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
   /// crear el ciclo a partir de [CycleCommitments].
   final int reservedCents;
   final bool isActive;
+
+  /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
+  final String? ownerId;
   const CycleRow({
     required this.createdAt,
     required this.updatedAt,
@@ -368,6 +393,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     this.profile,
     required this.reservedCents,
     required this.isActive,
+    this.ownerId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -388,6 +414,9 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     }
     map['reserved_cents'] = Variable<int>(reservedCents);
     map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || ownerId != null) {
+      map['owner_id'] = Variable<String>(ownerId);
+    }
     return map;
   }
 
@@ -409,6 +438,9 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           : Value(profile),
       reservedCents: Value(reservedCents),
       isActive: Value(isActive),
+      ownerId: ownerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerId),
     );
   }
 
@@ -430,6 +462,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       profile: serializer.fromJson<String?>(json['profile']),
       reservedCents: serializer.fromJson<int>(json['reservedCents']),
       isActive: serializer.fromJson<bool>(json['isActive']),
+      ownerId: serializer.fromJson<String?>(json['ownerId']),
     );
   }
   @override
@@ -448,6 +481,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       'profile': serializer.toJson<String?>(profile),
       'reservedCents': serializer.toJson<int>(reservedCents),
       'isActive': serializer.toJson<bool>(isActive),
+      'ownerId': serializer.toJson<String?>(ownerId),
     };
   }
 
@@ -464,6 +498,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     Value<String?> profile = const Value.absent(),
     int? reservedCents,
     bool? isActive,
+    Value<String?> ownerId = const Value.absent(),
   }) => CycleRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -477,6 +512,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     profile: profile.present ? profile.value : this.profile,
     reservedCents: reservedCents ?? this.reservedCents,
     isActive: isActive ?? this.isActive,
+    ownerId: ownerId.present ? ownerId.value : this.ownerId,
   );
   CycleRow copyWithCompanion(BudgetCyclesCompanion data) {
     return CycleRow(
@@ -498,6 +534,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           ? data.reservedCents.value
           : this.reservedCents,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
     );
   }
 
@@ -515,7 +552,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           ..write('compensationMode: $compensationMode, ')
           ..write('profile: $profile, ')
           ..write('reservedCents: $reservedCents, ')
-          ..write('isActive: $isActive')
+          ..write('isActive: $isActive, ')
+          ..write('ownerId: $ownerId')
           ..write(')'))
         .toString();
   }
@@ -534,6 +572,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     profile,
     reservedCents,
     isActive,
+    ownerId,
   );
   @override
   bool operator ==(Object other) =>
@@ -550,7 +589,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           other.compensationMode == this.compensationMode &&
           other.profile == this.profile &&
           other.reservedCents == this.reservedCents &&
-          other.isActive == this.isActive);
+          other.isActive == this.isActive &&
+          other.ownerId == this.ownerId);
 }
 
 class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
@@ -566,6 +606,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
   final Value<String?> profile;
   final Value<int> reservedCents;
   final Value<bool> isActive;
+  final Value<String?> ownerId;
   final Value<int> rowid;
   const BudgetCyclesCompanion({
     this.createdAt = const Value.absent(),
@@ -580,6 +621,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     this.profile = const Value.absent(),
     this.reservedCents = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BudgetCyclesCompanion.insert({
@@ -595,6 +637,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     this.profile = const Value.absent(),
     this.reservedCents = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        budgetCents = Value(budgetCents),
@@ -613,6 +656,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Expression<String>? profile,
     Expression<int>? reservedCents,
     Expression<bool>? isActive,
+    Expression<String>? ownerId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -628,6 +672,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       if (profile != null) 'profile': profile,
       if (reservedCents != null) 'reserved_cents': reservedCents,
       if (isActive != null) 'is_active': isActive,
+      if (ownerId != null) 'owner_id': ownerId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -645,6 +690,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Value<String?>? profile,
     Value<int>? reservedCents,
     Value<bool>? isActive,
+    Value<String?>? ownerId,
     Value<int>? rowid,
   }) {
     return BudgetCyclesCompanion(
@@ -660,6 +706,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       profile: profile ?? this.profile,
       reservedCents: reservedCents ?? this.reservedCents,
       isActive: isActive ?? this.isActive,
+      ownerId: ownerId ?? this.ownerId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -703,6 +750,9 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -724,6 +774,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
           ..write('profile: $profile, ')
           ..write('reservedCents: $reservedCents, ')
           ..write('isActive: $isActive, ')
+          ..write('ownerId: $ownerId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -911,6 +962,17 @@ class $ExpensesTable extends Expenses
     requiredDuringInsert: false,
     defaultValue: const Constant('expense'),
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -928,6 +990,7 @@ class $ExpensesTable extends Expenses
     longitude,
     brokeMargin,
     kind,
+    ownerId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1047,6 +1110,12 @@ class $ExpensesTable extends Expenses
         kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
       );
     }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1116,6 +1185,10 @@ class $ExpensesTable extends Expenses
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      ),
     );
   }
 
@@ -1153,6 +1226,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
 
   /// expense | income (v4, A5). Un ingreso suma al dinero disponible.
   final String kind;
+
+  /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
+  final String? ownerId;
   const ExpenseRow({
     required this.createdAt,
     required this.updatedAt,
@@ -1169,6 +1245,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     this.longitude,
     required this.brokeMargin,
     required this.kind,
+    this.ownerId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1194,6 +1271,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     }
     map['broke_margin'] = Variable<bool>(brokeMargin);
     map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || ownerId != null) {
+      map['owner_id'] = Variable<String>(ownerId);
+    }
     return map;
   }
 
@@ -1220,6 +1300,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           : Value(longitude),
       brokeMargin: Value(brokeMargin),
       kind: Value(kind),
+      ownerId: ownerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerId),
     );
   }
 
@@ -1244,6 +1327,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       longitude: serializer.fromJson<double?>(json['longitude']),
       brokeMargin: serializer.fromJson<bool>(json['brokeMargin']),
       kind: serializer.fromJson<String>(json['kind']),
+      ownerId: serializer.fromJson<String?>(json['ownerId']),
     );
   }
   @override
@@ -1265,6 +1349,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       'longitude': serializer.toJson<double?>(longitude),
       'brokeMargin': serializer.toJson<bool>(brokeMargin),
       'kind': serializer.toJson<String>(kind),
+      'ownerId': serializer.toJson<String?>(ownerId),
     };
   }
 
@@ -1284,6 +1369,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     Value<double?> longitude = const Value.absent(),
     bool? brokeMargin,
     String? kind,
+    Value<String?> ownerId = const Value.absent(),
   }) => ExpenseRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1300,6 +1386,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     longitude: longitude.present ? longitude.value : this.longitude,
     brokeMargin: brokeMargin ?? this.brokeMargin,
     kind: kind ?? this.kind,
+    ownerId: ownerId.present ? ownerId.value : this.ownerId,
   );
   ExpenseRow copyWithCompanion(ExpensesCompanion data) {
     return ExpenseRow(
@@ -1324,6 +1411,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           ? data.brokeMargin.value
           : this.brokeMargin,
       kind: data.kind.present ? data.kind.value : this.kind,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
     );
   }
 
@@ -1344,7 +1432,8 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           ..write('latitude: $latitude, ')
           ..write('longitude: $longitude, ')
           ..write('brokeMargin: $brokeMargin, ')
-          ..write('kind: $kind')
+          ..write('kind: $kind, ')
+          ..write('ownerId: $ownerId')
           ..write(')'))
         .toString();
   }
@@ -1366,6 +1455,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     longitude,
     brokeMargin,
     kind,
+    ownerId,
   );
   @override
   bool operator ==(Object other) =>
@@ -1385,7 +1475,8 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           other.latitude == this.latitude &&
           other.longitude == this.longitude &&
           other.brokeMargin == this.brokeMargin &&
-          other.kind == this.kind);
+          other.kind == this.kind &&
+          other.ownerId == this.ownerId);
 }
 
 class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
@@ -1404,6 +1495,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   final Value<double?> longitude;
   final Value<bool> brokeMargin;
   final Value<String> kind;
+  final Value<String?> ownerId;
   final Value<int> rowid;
   const ExpensesCompanion({
     this.createdAt = const Value.absent(),
@@ -1421,6 +1513,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     this.longitude = const Value.absent(),
     this.brokeMargin = const Value.absent(),
     this.kind = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExpensesCompanion.insert({
@@ -1439,6 +1532,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     this.longitude = const Value.absent(),
     this.brokeMargin = const Value.absent(),
     this.kind = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        cycleId = Value(cycleId),
@@ -1461,6 +1555,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     Expression<double>? longitude,
     Expression<bool>? brokeMargin,
     Expression<String>? kind,
+    Expression<String>? ownerId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1479,6 +1574,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
       if (longitude != null) 'longitude': longitude,
       if (brokeMargin != null) 'broke_margin': brokeMargin,
       if (kind != null) 'kind': kind,
+      if (ownerId != null) 'owner_id': ownerId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1499,6 +1595,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     Value<double?>? longitude,
     Value<bool>? brokeMargin,
     Value<String>? kind,
+    Value<String?>? ownerId,
     Value<int>? rowid,
   }) {
     return ExpensesCompanion(
@@ -1517,6 +1614,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
       longitude: longitude ?? this.longitude,
       brokeMargin: brokeMargin ?? this.brokeMargin,
       kind: kind ?? this.kind,
+      ownerId: ownerId ?? this.ownerId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1569,6 +1667,9 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
     }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1593,6 +1694,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
           ..write('longitude: $longitude, ')
           ..write('brokeMargin: $brokeMargin, ')
           ..write('kind: $kind, ')
+          ..write('ownerId: $ownerId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1721,6 +1823,17 @@ class $LeakZonesTable extends LeakZones
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -1733,6 +1846,7 @@ class $LeakZonesTable extends LeakZones
     radiusMeters,
     hitCount,
     lastHitAt,
+    ownerId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1814,6 +1928,12 @@ class $LeakZonesTable extends LeakZones
     } else if (isInserting) {
       context.missing(_lastHitAtMeta);
     }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1863,6 +1983,10 @@ class $LeakZonesTable extends LeakZones
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_hit_at'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      ),
     );
   }
 
@@ -1883,6 +2007,9 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
   final double radiusMeters;
   final int hitCount;
   final DateTime lastHitAt;
+
+  /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
+  final String? ownerId;
   const LeakZoneRow({
     required this.createdAt,
     required this.updatedAt,
@@ -1894,6 +2021,7 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
     required this.radiusMeters,
     required this.hitCount,
     required this.lastHitAt,
+    this.ownerId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1910,6 +2038,9 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
     map['radius_meters'] = Variable<double>(radiusMeters);
     map['hit_count'] = Variable<int>(hitCount);
     map['last_hit_at'] = Variable<DateTime>(lastHitAt);
+    if (!nullToAbsent || ownerId != null) {
+      map['owner_id'] = Variable<String>(ownerId);
+    }
     return map;
   }
 
@@ -1927,6 +2058,9 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
       radiusMeters: Value(radiusMeters),
       hitCount: Value(hitCount),
       lastHitAt: Value(lastHitAt),
+      ownerId: ownerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerId),
     );
   }
 
@@ -1946,6 +2080,7 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
       radiusMeters: serializer.fromJson<double>(json['radiusMeters']),
       hitCount: serializer.fromJson<int>(json['hitCount']),
       lastHitAt: serializer.fromJson<DateTime>(json['lastHitAt']),
+      ownerId: serializer.fromJson<String?>(json['ownerId']),
     );
   }
   @override
@@ -1962,6 +2097,7 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
       'radiusMeters': serializer.toJson<double>(radiusMeters),
       'hitCount': serializer.toJson<int>(hitCount),
       'lastHitAt': serializer.toJson<DateTime>(lastHitAt),
+      'ownerId': serializer.toJson<String?>(ownerId),
     };
   }
 
@@ -1976,6 +2112,7 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
     double? radiusMeters,
     int? hitCount,
     DateTime? lastHitAt,
+    Value<String?> ownerId = const Value.absent(),
   }) => LeakZoneRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1987,6 +2124,7 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
     radiusMeters: radiusMeters ?? this.radiusMeters,
     hitCount: hitCount ?? this.hitCount,
     lastHitAt: lastHitAt ?? this.lastHitAt,
+    ownerId: ownerId.present ? ownerId.value : this.ownerId,
   );
   LeakZoneRow copyWithCompanion(LeakZonesCompanion data) {
     return LeakZoneRow(
@@ -2002,6 +2140,7 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
           : this.radiusMeters,
       hitCount: data.hitCount.present ? data.hitCount.value : this.hitCount,
       lastHitAt: data.lastHitAt.present ? data.lastHitAt.value : this.lastHitAt,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
     );
   }
 
@@ -2017,7 +2156,8 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
           ..write('longitude: $longitude, ')
           ..write('radiusMeters: $radiusMeters, ')
           ..write('hitCount: $hitCount, ')
-          ..write('lastHitAt: $lastHitAt')
+          ..write('lastHitAt: $lastHitAt, ')
+          ..write('ownerId: $ownerId')
           ..write(')'))
         .toString();
   }
@@ -2034,6 +2174,7 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
     radiusMeters,
     hitCount,
     lastHitAt,
+    ownerId,
   );
   @override
   bool operator ==(Object other) =>
@@ -2048,7 +2189,8 @@ class LeakZoneRow extends DataClass implements Insertable<LeakZoneRow> {
           other.longitude == this.longitude &&
           other.radiusMeters == this.radiusMeters &&
           other.hitCount == this.hitCount &&
-          other.lastHitAt == this.lastHitAt);
+          other.lastHitAt == this.lastHitAt &&
+          other.ownerId == this.ownerId);
 }
 
 class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
@@ -2062,6 +2204,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
   final Value<double> radiusMeters;
   final Value<int> hitCount;
   final Value<DateTime> lastHitAt;
+  final Value<String?> ownerId;
   final Value<int> rowid;
   const LeakZonesCompanion({
     this.createdAt = const Value.absent(),
@@ -2074,6 +2217,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
     this.radiusMeters = const Value.absent(),
     this.hitCount = const Value.absent(),
     this.lastHitAt = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LeakZonesCompanion.insert({
@@ -2087,6 +2231,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
     this.radiusMeters = const Value.absent(),
     this.hitCount = const Value.absent(),
     required DateTime lastHitAt,
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        latitude = Value(latitude),
@@ -2103,6 +2248,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
     Expression<double>? radiusMeters,
     Expression<int>? hitCount,
     Expression<DateTime>? lastHitAt,
+    Expression<String>? ownerId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2116,6 +2262,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
       if (radiusMeters != null) 'radius_meters': radiusMeters,
       if (hitCount != null) 'hit_count': hitCount,
       if (lastHitAt != null) 'last_hit_at': lastHitAt,
+      if (ownerId != null) 'owner_id': ownerId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2131,6 +2278,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
     Value<double>? radiusMeters,
     Value<int>? hitCount,
     Value<DateTime>? lastHitAt,
+    Value<String?>? ownerId,
     Value<int>? rowid,
   }) {
     return LeakZonesCompanion(
@@ -2144,6 +2292,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
       radiusMeters: radiusMeters ?? this.radiusMeters,
       hitCount: hitCount ?? this.hitCount,
       lastHitAt: lastHitAt ?? this.lastHitAt,
+      ownerId: ownerId ?? this.ownerId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2181,6 +2330,9 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
     if (lastHitAt.present) {
       map['last_hit_at'] = Variable<DateTime>(lastHitAt.value);
     }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2200,6 +2352,7 @@ class LeakZonesCompanion extends UpdateCompanion<LeakZoneRow> {
           ..write('radiusMeters: $radiusMeters, ')
           ..write('hitCount: $hitCount, ')
           ..write('lastHitAt: $lastHitAt, ')
+          ..write('ownerId: $ownerId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2862,6 +3015,7 @@ typedef $$BudgetCyclesTableCreateCompanionBuilder =
       Value<String?> profile,
       Value<int> reservedCents,
       Value<bool> isActive,
+      Value<String?> ownerId,
       Value<int> rowid,
     });
 typedef $$BudgetCyclesTableUpdateCompanionBuilder =
@@ -2878,6 +3032,7 @@ typedef $$BudgetCyclesTableUpdateCompanionBuilder =
       Value<String?> profile,
       Value<int> reservedCents,
       Value<bool> isActive,
+      Value<String?> ownerId,
       Value<int> rowid,
     });
 
@@ -2990,6 +3145,11 @@ class $$BudgetCyclesTableFilterComposer
 
   ColumnFilters<bool> get isActive => $composableBuilder(
     column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3112,6 +3272,11 @@ class $$BudgetCyclesTableOrderingComposer
     column: $table.isActive,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BudgetCyclesTableAnnotationComposer
@@ -3164,6 +3329,9 @@ class $$BudgetCyclesTableAnnotationComposer
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 
   Expression<T> expensesRefs<T extends Object>(
     Expression<T> Function($$ExpensesTableAnnotationComposer a) f,
@@ -3256,6 +3424,7 @@ class $$BudgetCyclesTableTableManager
                 Value<String?> profile = const Value.absent(),
                 Value<int> reservedCents = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion(
                 createdAt: createdAt,
@@ -3270,6 +3439,7 @@ class $$BudgetCyclesTableTableManager
                 profile: profile,
                 reservedCents: reservedCents,
                 isActive: isActive,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3286,6 +3456,7 @@ class $$BudgetCyclesTableTableManager
                 Value<String?> profile = const Value.absent(),
                 Value<int> reservedCents = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion.insert(
                 createdAt: createdAt,
@@ -3300,6 +3471,7 @@ class $$BudgetCyclesTableTableManager
                 profile: profile,
                 reservedCents: reservedCents,
                 isActive: isActive,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3399,6 +3571,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<double?> longitude,
   Value<bool> brokeMargin,
   Value<String> kind,
+  Value<String?> ownerId,
   Value<int> rowid,
 });
 typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
@@ -3417,6 +3590,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<double?> longitude,
   Value<bool> brokeMargin,
   Value<String> kind,
+  Value<String?> ownerId,
   Value<int> rowid,
 });
 
@@ -3518,6 +3692,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<String> get kind => $composableBuilder(
     column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3624,6 +3803,11 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$BudgetCyclesTableOrderingComposer get cycleId {
     final $$BudgetCyclesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3705,6 +3889,9 @@ class $$ExpensesTableAnnotationComposer
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
 
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
   $$BudgetCyclesTableAnnotationComposer get cycleId {
     final $$BudgetCyclesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -3772,6 +3959,7 @@ class $$ExpensesTableTableManager
                 Value<double?> longitude = const Value.absent(),
                 Value<bool> brokeMargin = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion(
                 createdAt: createdAt,
@@ -3789,6 +3977,7 @@ class $$ExpensesTableTableManager
                 longitude: longitude,
                 brokeMargin: brokeMargin,
                 kind: kind,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3808,6 +3997,7 @@ class $$ExpensesTableTableManager
                 Value<double?> longitude = const Value.absent(),
                 Value<bool> brokeMargin = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion.insert(
                 createdAt: createdAt,
@@ -3825,6 +4015,7 @@ class $$ExpensesTableTableManager
                 longitude: longitude,
                 brokeMargin: brokeMargin,
                 kind: kind,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3903,6 +4094,7 @@ typedef $$LeakZonesTableCreateCompanionBuilder = LeakZonesCompanion Function({
   Value<double> radiusMeters,
   Value<int> hitCount,
   required DateTime lastHitAt,
+  Value<String?> ownerId,
   Value<int> rowid,
 });
 typedef $$LeakZonesTableUpdateCompanionBuilder = LeakZonesCompanion Function({
@@ -3916,6 +4108,7 @@ typedef $$LeakZonesTableUpdateCompanionBuilder = LeakZonesCompanion Function({
   Value<double> radiusMeters,
   Value<int> hitCount,
   Value<DateTime> lastHitAt,
+  Value<String?> ownerId,
   Value<int> rowid,
 });
 
@@ -3975,6 +4168,11 @@ class $$LeakZonesTableFilterComposer
 
   ColumnFilters<DateTime> get lastHitAt => $composableBuilder(
     column: $table.lastHitAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4037,6 +4235,11 @@ class $$LeakZonesTableOrderingComposer
     column: $table.lastHitAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LeakZonesTableAnnotationComposer
@@ -4079,6 +4282,9 @@ class $$LeakZonesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get lastHitAt =>
       $composableBuilder(column: $table.lastHitAt, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 }
 
 class $$LeakZonesTableTableManager
@@ -4122,6 +4328,7 @@ class $$LeakZonesTableTableManager
                 Value<double> radiusMeters = const Value.absent(),
                 Value<int> hitCount = const Value.absent(),
                 Value<DateTime> lastHitAt = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LeakZonesCompanion(
                 createdAt: createdAt,
@@ -4134,6 +4341,7 @@ class $$LeakZonesTableTableManager
                 radiusMeters: radiusMeters,
                 hitCount: hitCount,
                 lastHitAt: lastHitAt,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4148,6 +4356,7 @@ class $$LeakZonesTableTableManager
                 Value<double> radiusMeters = const Value.absent(),
                 Value<int> hitCount = const Value.absent(),
                 required DateTime lastHitAt,
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LeakZonesCompanion.insert(
                 createdAt: createdAt,
@@ -4160,6 +4369,7 @@ class $$LeakZonesTableTableManager
                 radiusMeters: radiusMeters,
                 hitCount: hitCount,
                 lastHitAt: lastHitAt,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

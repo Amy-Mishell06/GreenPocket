@@ -53,6 +53,9 @@ class BudgetCycles extends Table with SyncColumns {
   IntColumn get reservedCents => integer().withDefault(const Constant(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
 
+  /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
+  TextColumn get ownerId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -84,6 +87,9 @@ class Expenses extends Table with SyncColumns {
   /// expense | income (v4, A5). Un ingreso suma al dinero disponible.
   TextColumn get kind => text().withDefault(const Constant('expense'))();
 
+  /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
+  TextColumn get ownerId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -97,6 +103,9 @@ class LeakZones extends Table with SyncColumns {
   RealColumn get radiusMeters => real().withDefault(const Constant(100))();
   IntColumn get hitCount => integer().withDefault(const Constant(0))();
   DateTimeColumn get lastHitAt => dateTime()();
+
+  /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
+  TextColumn get ownerId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

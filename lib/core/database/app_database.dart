@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'greenpocket'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -37,9 +37,44 @@ class AppDatabase extends _$AppDatabase {
       }
       // v4: ingresos además de gastos (A5).
       if (from < 4) await m.addColumn(expenses, expenses.kind);
+      // v5: cada fila sabe de qué cuenta es (A8).
+      if (from < 5) {
+        await m.addColumn(budgetCycles, budgetCycles.ownerId);
+        await m.addColumn(expenses, expenses.ownerId);
+        await m.addColumn(leakZones, leakZones.ownerId);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// A8: al iniciar sesión, lo que se creó sin cuenta pasa a [ownerId].
+  /// Así no se pierde lo registrado antes de iniciar sesión.
+  Future<void> claimGuestData(String ownerId) {
+    final now = DateTime.now();
+    return transaction(() async {
+      await (update(budgetCycles)..where((t) => t.ownerId.isNull())).write(
+        BudgetCyclesCompanion(
+          ownerId: Value(ownerId),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
+        ),
+      );
+      await (update(expenses)..where((t) => t.ownerId.isNull())).write(
+        ExpensesCompanion(
+          ownerId: Value(ownerId),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
+        ),
+      );
+      await (update(leakZones)..where((t) => t.ownerId.isNull())).write(
+        LeakZonesCompanion(
+          ownerId: Value(ownerId),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
+        ),
+      );
+    });
+  }
 }

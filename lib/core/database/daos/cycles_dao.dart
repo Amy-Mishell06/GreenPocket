@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../app_database.dart';
+import '../owner_filter.dart';
 import '../tables.dart';
 
 part 'cycles_dao.g.dart';
@@ -10,9 +11,15 @@ class CyclesDao extends DatabaseAccessor<AppDatabase> with _$CyclesDaoMixin {
   CyclesDao(super.attachedDatabase);
 
   /// Ciclo activo más reciente (o null si el usuario aún no configura uno).
-  Stream<CycleRow?> watchActiveCycle() {
+  /// [ownerId]: cuenta dueña; null = datos sin cuenta (A8).
+  Stream<CycleRow?> watchActiveCycle({String? ownerId}) {
     final query = select(budgetCycles)
-      ..where((c) => c.isActive.equals(true) & c.deletedAt.isNull())
+      ..where(
+        (c) =>
+            c.isActive.equals(true) &
+            c.deletedAt.isNull() &
+            ownedBy(c.ownerId, ownerId),
+      )
       ..orderBy([(c) => OrderingTerm.desc(c.createdAt)])
       ..limit(1);
     return query.watchSingleOrNull();
@@ -31,9 +38,14 @@ class CyclesDao extends DatabaseAccessor<AppDatabase> with _$CyclesDaoMixin {
   Future<void> startNewCycle(
     BudgetCyclesCompanion cycle, [
     List<CycleCommitmentsCompanion> commitments = const [],
+    String? ownerId,
   ]) {
     return transaction(() async {
-      await (update(budgetCycles)..where((c) => c.isActive.equals(true))).write(
+      // Solo se desactivan los ciclos de la misma cuenta (A8).
+      await (update(budgetCycles)..where(
+            (c) => c.isActive.equals(true) & ownedBy(c.ownerId, ownerId),
+          ))
+          .write(
         BudgetCyclesCompanion(
           isActive: const Value(false),
           updatedAt: Value(DateTime.now()),

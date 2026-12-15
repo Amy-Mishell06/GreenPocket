@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../app_database.dart';
+import '../owner_filter.dart';
 import '../tables.dart';
 
 part 'expenses_dao.g.dart';
@@ -46,13 +47,18 @@ class ExpensesDao extends DatabaseAccessor<AppDatabase>
 
   /// Gastos que rompieron el margen y tienen ubicación (Zonas de Fuga).
   /// Con [since], solo los registrados desde esa fecha (A2).
-  Future<List<ExpenseRow>> getMarginBreakersWithLocation({DateTime? since}) {
+  /// Solo los de [ownerId]; null = datos sin cuenta (A8).
+  Future<List<ExpenseRow>> getMarginBreakersWithLocation({
+    DateTime? since,
+    String? ownerId,
+  }) {
     return (select(expenses)..where((e) {
           var condition =
               e.brokeMargin.equals(true) &
               e.latitude.isNotNull() &
               e.longitude.isNotNull() &
-              e.deletedAt.isNull();
+              e.deletedAt.isNull() &
+              ownedBy(e.ownerId, ownerId);
           if (since != null) {
             condition = condition & e.spentAt.isBiggerOrEqualValue(since);
           }
