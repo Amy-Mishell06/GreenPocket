@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:green_pocket/core/database/app_database.dart';
 import 'package:green_pocket/core/design_system/design_system.dart';
 import 'package:green_pocket/core/network/supabase_config.dart';
+import 'package:green_pocket/core/network/sync_remote.dart';
+import 'package:green_pocket/core/network/sync_worker.dart';
 import 'package:green_pocket/core/session/owner_scope.dart';
 import 'package:green_pocket/core/session/owner_session.dart';
 import 'package:green_pocket/core/theme/theme_controller.dart';
@@ -38,8 +40,8 @@ Future<void> main() async {
   );
   final authRepository = SupabaseAuthRepository(Supabase.instance.client.auth);
 
-  // Capa de datos: Drift es la única fuente de verdad (ADR-001).
-  // PENDIENTE (Carlos): SyncWorker hacia Supabase (docs/04_SUPABASE.md).
+  // Capa de datos: Drift es la única fuente de verdad (ADR-001); el
+  // SyncWorker la respalda en Supabase cuando hay sesión.
   final db = AppDatabase();
 
   // C12: tema claro u oscuro guardado; la paleta se activa antes del splash.
@@ -58,6 +60,16 @@ Future<void> main() async {
     changes: authRepository.watchUser().map((user) => user?.id),
   );
 
+  // Respaldo en Supabase (docs/04, sección 4): al abrir, al iniciar sesión,
+  // al volver a la app y unos segundos después de cada cambio.
+  final syncWorker = SyncWorker(
+    db: db,
+    remote: SupabaseSyncRemote(Supabase.instance.client),
+    prefs: prefs,
+    scope: ownerScope,
+    sessionUserId: () => Supabase.instance.client.auth.currentUser?.id,
+  )..start();
+
   final budgetRepository = BudgetRepositoryImpl(db.cyclesDao, scope: ownerScope);
   final expenseRepository = ExpenseRepositoryImpl(db.expensesDao, scope: ownerScope);
   final leakZoneRepository = LeakZoneRepositoryImpl(
@@ -69,6 +81,7 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider<ThemeController>.value(value: themeController),
+        ChangeNotifierProvider<SyncWorker>.value(value: syncWorker),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(authRepository)..init(),
         ),

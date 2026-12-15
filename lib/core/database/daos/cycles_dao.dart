@@ -94,7 +94,7 @@ class CyclesDao extends DatabaseAccessor<AppDatabase> with _$CyclesDaoMixin {
     );
   }
 
-  // ---- Para la sincronización con Supabase (pendiente, ver docs/04) ----
+  // ---- Para la sincronización con Supabase (SyncWorker, ver docs/04) ----
 
   Future<List<CycleRow>> getUnsynced() =>
       (select(budgetCycles)..where((c) => c.isSynced.equals(false))).get();

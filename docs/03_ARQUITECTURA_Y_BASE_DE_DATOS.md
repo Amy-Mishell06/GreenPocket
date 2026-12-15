@@ -17,7 +17,7 @@ lib/
 │   │   │   ├── repositories/   # IBudgetRepository
 │   │   │   └── usecases/       # EvaluateTrafficStatus, CalculateRecovery, SimulateWhatIf
 │   │   ├── data/
-│   │   │   ├── datasources/    # BudgetLocalDataSource, BudgetRemoteDataSource
+│   │   │   ├── datasources/    # fuentes de datos (Drift; la nube la sincroniza el SyncWorker)
 │   │   │   ├── models/         # CycleModel, CushionLedgerModel
 │   │   │   └── repositories/   # BudgetRepositoryImpl
 │   │   └── presentation/

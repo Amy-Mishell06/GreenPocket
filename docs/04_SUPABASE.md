@@ -5,7 +5,7 @@
 
 Supabase es el **respaldo en la nube**; la fuente de verdad sigue siendo Drift (ADR-001).
 La app funciona 100 % offline sin Supabase: las filas quedan con `is_synced = false`
-hasta que exista el `SyncWorker`.
+hasta que el `SyncWorker` (sección 4) las sube con la sesión abierta.
 
 ## 1. Tablas
 
@@ -48,7 +48,25 @@ El trigger `private.sync_guard()` (BEFORE UPDATE en las tres tablas):
 Por eso el cliente **siempre** debe actualizar `updated_at` al modificar una fila
 (los DAOs ya lo hacen).
 
-## 4. Contrato del SyncWorker (pendiente en la app)
+## 4. Contrato del SyncWorker
+
+Implementado en [`lib/core/network/sync_worker.dart`](../lib/core/network/sync_worker.dart)
+(mapeo de columnas en `sync_mappers.dart`, llamadas a Supabase en `sync_remote.dart`).
+Pruebas: `test/core/sync_worker_test.dart`.
+
+**Cuándo corre:** solo con sesión (las políticas exigen un usuario autenticado).
+
+| Momento | Qué hace |
+|---------|----------|
+| Al abrir la app con sesión | sube y baja |
+| Al iniciar sesión (después de pasar los datos de invitado a la cuenta) | sube y baja |
+| Al volver a la app | sube y baja |
+| 4 s después de un cambio local | solo sube, si hay pendientes |
+| Menú de la cuenta → "Respaldar ahora" | sube y baja |
+
+Corre una vuelta a la vez; lo que se pide mientras corre se hace al terminar.
+El menú de la cuenta muestra el estado: respaldado hace X, respaldando, sin
+conexión o registros rechazados.
 
 **Subida (push)**, en este orden por las llaves foráneas:
 
@@ -56,22 +74,34 @@ Por eso el cliente **siempre** debe actualizar `updated_at` al modificar una fil
 
 ```dart
 await supabase.from('budget_cycles').upsert(rows, onConflict: 'id');
-await cyclesDao.markSynced(ids);
 ```
 
-Fechas: `start_date` / `end_date` se envían como `yyyy-MM-dd`; los demás
-`DateTime` como ISO-8601 en UTC (`toUtc().toIso8601String()`).
+- Solo las filas con `is_synced = false` de la cuenta con sesión (`owner_id`).
+  Los compromisos son de la cuenta dueña de su ciclo.
+- No se envían `is_synced` ni `owner_id`; `user_id` lo pone `auth.uid()`.
+- Fechas: `start_date` / `end_date` como `yyyy-MM-dd`; los demás `DateTime`
+  como ISO-8601 en UTC (`toUtc().toIso8601String()`).
+- Lotes de 200. Al terminar, una fila se marca subida solo si no cambió
+  mientras se subía (mismo `updated_at`); si cambió, va en la próxima vuelta.
+- Si el servidor rechaza un lote (restricción, RLS), se suben de a una: las
+  rechazadas quedan pendientes y el menú avisa. Sin internet no se marca nada.
 
-**Bajada (pull)**, por tabla, guardando la última marca recibida:
+**Bajada (pull)**, por tabla y en el mismo orden:
 
 ```dart
-supabase.from('expenses').select().gt('updated_at', lastPulledAt.toIso8601String());
+supabase.from('expenses').select().gt('updated_at', marca)
+    .order('updated_at').order('id').range(desde, desde + 499);
 ```
 
-Al aplicar filas remotas en Drift, gana la de `updated_at` más reciente y se
-guarda con `is_synced = true`.
-
-**Sesión:** las políticas exigen un usuario autenticado (ver sección 5).
+- La marca es el `updated_at` más nuevo recibido, guardada por cuenta y por
+  tabla en `shared_preferences` (`sync_cursor_<usuario>_<tabla>`). Sin marca
+  se baja todo (primer inicio de sesión en un teléfono).
+- Cada fila se guarda con `is_synced = true` y `owner_id` = cuenta actual.
+- Conflictos (last-write-wins): si la fila local tiene cambios sin subir y su
+  `updated_at` es igual o más nuevo, se queda la local y se sube después; si
+  no, gana la remota. Los borrados viajan como `deleted_at`.
+- Si se cierra o cambia la sesión a mitad de camino, la vuelta se corta sin
+  marcar nada.
 
 ## 5. Autenticación
 

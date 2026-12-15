@@ -23,7 +23,7 @@ class LeakZonesDao extends DatabaseAccessor<AppDatabase>
   Future<void> upsert(LeakZonesCompanion zone) =>
       into(leakZones).insertOnConflictUpdate(zone);
 
-  // ---- Para la sincronización con Supabase (pendiente, ver docs/04) ----
+  // ---- Para la sincronización con Supabase (SyncWorker, ver docs/04) ----
 
   Future<List<LeakZoneRow>> getUnsynced() =>
       (select(leakZones)..where((z) => z.isSynced.equals(false))).get();

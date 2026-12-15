@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/network/sync_worker.dart';
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/utils/money_formatter.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -64,6 +65,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       context.read<TrafficEngineProvider>().refreshDay();
+      context.read<SyncWorker>().sync();
       context.read<ZoneShareProvider>().syncIfDue();
       _shake.start();
     } else if (state == AppLifecycleState.paused) {
@@ -544,6 +546,20 @@ class _AccountMenu extends StatelessWidget {
           child: Text(email ?? 'Tu cuenta', style: AppTextStyles.label),
         ),
         PopupMenuItem<void>(
+          enabled: false,
+          child: _SyncStatusLine(sync: context.read<SyncWorker>()),
+        ),
+        PopupMenuItem<void>(
+          onTap: () => context.read<SyncWorker>().sync(),
+          child: Row(
+            children: [
+              Icon(Icons.sync_rounded, color: AppColors.inkBorder, size: 20),
+              const SizedBox(width: 10),
+              Text('Respaldar ahora', style: AppTextStyles.body),
+            ],
+          ),
+        ),
+        PopupMenuItem<void>(
           onTap: () => _confirmSignOut(context),
           child: Row(
             children: [
@@ -554,6 +570,64 @@ class _AccountMenu extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Estado del respaldo en Supabase dentro del menú de la cuenta.
+class _SyncStatusLine extends StatelessWidget {
+  const _SyncStatusLine({required this.sync});
+
+  final SyncWorker sync;
+
+  static String _ago(DateTime when) {
+    final diff = DateTime.now().difference(when);
+    if (diff.inMinutes < 1) return 'hace un momento';
+    if (diff.inMinutes < 60) return 'hace ${diff.inMinutes} min';
+    if (diff.inHours < 24) return 'hace ${diff.inHours} h';
+    final d = when.day.toString().padLeft(2, '0');
+    final m = when.month.toString().padLeft(2, '0');
+    return 'el $d/$m';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // El menú no se redibuja solo: escucha al worker mientras está abierto.
+    return ListenableBuilder(
+      listenable: sync,
+      builder: (context, _) {
+        final last = sync.lastSyncedAt;
+        final (IconData icon, String text) = switch (sync.status) {
+          SyncStatus.syncing => (Icons.cloud_sync_rounded, 'Respaldando…'),
+          SyncStatus.offline => (
+            Icons.cloud_off_rounded,
+            'Sin conexión: se respalda al volver',
+          ),
+          SyncStatus.error => (
+            Icons.error_outline_rounded,
+            sync.rejectedCount > 0
+                ? sync.lastError ?? 'No se pudo respaldar todo'
+                : 'No se pudo respaldar',
+          ),
+          SyncStatus.idle => (
+            Icons.cloud_done_rounded,
+            last == null ? 'Aún sin respaldar' : 'Respaldado ${_ago(last)}',
+          ),
+        };
+        return Row(
+          children: [
+            Icon(icon, color: AppColors.textMuted, size: 20),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                text,
+                style: AppTextStyles.label,
+                softWrap: true,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

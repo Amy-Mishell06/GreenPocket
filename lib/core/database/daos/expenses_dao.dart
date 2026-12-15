@@ -81,7 +81,7 @@ class ExpensesDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
-  // ---- Para la sincronización con Supabase (pendiente, ver docs/04) ----
+  // ---- Para la sincronización con Supabase (SyncWorker, ver docs/04) ----
 
   Future<List<ExpenseRow>> getUnsynced() =>
       (select(expenses)..where((e) => e.isSynced.equals(false))).get();
