@@ -8,6 +8,7 @@ import '../../../expenses/domain/repositories/i_expense_repository.dart';
 import '../../domain/entities/budget_cycle.dart';
 import '../../domain/entities/commitment.dart';
 import '../../domain/entities/compensation_mode.dart';
+import '../../domain/entities/leftover_mode.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/entities/compensation_plan.dart';
 import '../../domain/entities/cycle_summary.dart';
@@ -81,6 +82,9 @@ class TrafficEngineProvider extends ChangeNotifier {
 
   CycleSummary? get summary => _summary;
   TrafficStatus get status => _summary?.status ?? TrafficStatus.green;
+
+  /// Destino del sobrante del ciclo activo (A6).
+  LeftoverMode get leftover => _cycle?.leftover ?? LeftoverMode.savings;
 
   /// Ingresos del ciclo hasta hoy (A5).
   double get income => _summary?.income ?? 0;
@@ -224,6 +228,8 @@ class TrafficEngineProvider extends ChangeNotifier {
     );
   }
 
+  /// [leftover]: qué pasa con lo que sobra cada día (A6). Se elige una vez
+  /// al crear el ciclo; por defecto va al Ahorro Base.
   Future<void> startCycle({
     required double budget,
     required DateTime start,
@@ -231,6 +237,7 @@ class TrafficEngineProvider extends ChangeNotifier {
     required CompensationMode mode,
     UserProfile? profile,
     List<Commitment> commitments = const [],
+    LeftoverMode leftover = LeftoverMode.savings,
   }) {
     final cycle = BudgetCycle(
       id: _uuid.v4(),
@@ -253,6 +260,7 @@ class TrafficEngineProvider extends ChangeNotifier {
         mode: mode,
         profile: profile,
         reserved: reserved,
+        leftover: leftover,
       ),
       commitments: commitments,
     );

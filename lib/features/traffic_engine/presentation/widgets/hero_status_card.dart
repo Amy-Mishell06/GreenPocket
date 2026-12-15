@@ -43,6 +43,15 @@ class HeroStatusCard extends StatelessWidget {
 
   static const double _mochiWidth = 150;
 
+  /// Aclara si el exceso de hoy lo cubre el colchón (A6: si el sobrante se
+  /// reparte, el colchón es lo que te sobró y no se sumó a hoy).
+  String _coveredNote() {
+    if (summary.cushion < summary.overToday) return '';
+    return summary.carriedToday > 0
+        ? ' (lo cubre lo que te sobró)'
+        : ' (lo cubre tu Ahorro Base)';
+  }
+
   Widget _card(TrafficStatus status, double usage) {
     return NeoCard(
       backgroundColor: status.background,
@@ -91,7 +100,7 @@ class HeroStatusCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Te pasaste ${MoneyFormatter.format(summary.overToday)} hoy'
-              '${summary.baseSavings >= summary.overToday ? ' (lo cubre tu Ahorro Base)' : ''}.',
+              '${_coveredNote()}.',
               style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w600),
             ),
           ],
