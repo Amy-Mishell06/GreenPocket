@@ -95,9 +95,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   void _openCycleSetup() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const CycleSetupScreen(),
-    ));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const CycleSetupScreen()));
   }
 
   void _deleteExpense(Expense expense) {
@@ -105,18 +105,20 @@ class _DashboardScreenState extends State<DashboardScreen>
     provider.delete(expense.id);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        backgroundColor: AppColors.inkBorder,
-        // Flotante y por encima de la barra de pestañas.
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-        content: Text('Gasto eliminado: ${expense.description}'),
-        action: SnackBarAction(
-          label: 'Deshacer',
-          textColor: AppColors.statusGreenBg,
-          onPressed: () => provider.restore(expense.id),
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.inkBorder,
+          // Flotante y por encima de la barra de pestañas.
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          content: Text('Gasto eliminado: ${expense.description}'),
+          action: SnackBarAction(
+            label: 'Deshacer',
+            textColor: AppColors.statusGreenBg,
+            onPressed: () => provider.restore(expense.id),
+          ),
         ),
-      ));
+      );
   }
 
   int _tab = 0;
@@ -144,7 +146,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    final ended = context.select<TrafficEngineProvider, bool>((e) => e.cycleEnded);
+    final ended = context.select<TrafficEngineProvider, bool>(
+      (e) => e.cycleEnded,
+    );
     final pages = [
       _todayTab(ended),
       _movementsTab(ended),
@@ -206,7 +210,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                       summary: summary,
                       lastExpense: saved == null
                           ? null
-                          : ExpenseRegistered(saved.id, brokeMargin: saved.brokeMargin),
+                          : ExpenseRegistered(
+                              saved.id,
+                              brokeMargin: saved.brokeMargin,
+                            ),
                     ),
                   );
           },
@@ -238,8 +245,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           const SizedBox(height: 8),
           Center(
-            child: Text('Tip: agita el teléfono para abrir el simulador',
-                style: AppTextStyles.label),
+            child: Text(
+              'Tip: agita el teléfono para abrir el simulador',
+              style: AppTextStyles.label,
+            ),
           ),
         ],
         Selector<ExpensesProvider, LeakZone?>(
@@ -267,8 +276,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
         ],
-        Selector<TrafficEngineProvider,
-            (List<CompensationPlan>, CompensationMode?)>(
+        Selector<
+          TrafficEngineProvider,
+          (List<CompensationPlan>, CompensationMode?)
+        >(
           selector: (_, e) => (e.plans, e.cycle?.mode),
           builder: (context, data, _) {
             final (plans, mode) = data;
@@ -279,8 +290,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: CompensationBanner(
                   plans: plans,
                   selected: mode,
-                  onSelect: Provider.of<TrafficEngineProvider>(context, listen: false)
-                      .changeMode,
+                  onSelect: Provider.of<TrafficEngineProvider>(
+                    context,
+                    listen: false,
+                  ).changeMode,
                 ),
               ),
             );
@@ -294,14 +307,18 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Selector<TrafficEngineProvider, List<Expense>>(
       selector: (_, e) => e.expenses,
       builder: (context, expenses, _) {
-        final total = expenses.fold<double>(0, (sum, e) => sum + e.amount);
+        final total = expenses
+            .where((e) => !e.isIncome)
+            .fold<double>(0, (sum, e) => sum + e.amount);
         return ListView(
           padding: _pagePadding,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Expanded(child: Text('Movimientos', style: AppTextStyles.title)),
+                Expanded(
+                  child: Text('Movimientos', style: AppTextStyles.title),
+                ),
                 if (expenses.isNotEmpty)
                   CountUpText(
                     value: total,
@@ -315,7 +332,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               expenses.isEmpty
                   ? 'Aún no hay gastos en este ciclo.'
                   : '${expenses.length} ${expenses.length == 1 ? 'gasto' : 'gastos'} '
-                      'en este ciclo · desliza uno para borrarlo',
+                        'en este ciclo · desliza uno para borrarlo',
               style: AppTextStyles.label,
             ),
             const SizedBox(height: 12),
@@ -324,8 +341,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Column(
                   children: [
-                    const Icon(Icons.receipt_long_rounded,
-                        size: 48, color: AppColors.textMuted),
+                    const Icon(
+                      Icons.receipt_long_rounded,
+                      size: 48,
+                      color: AppColors.textMuted,
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       'Toca "Registrar" o dicta uno.',
@@ -416,8 +436,12 @@ class _AccountMenu extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text('Cerrar sesión',
-                style: AppTextStyles.button.copyWith(color: AppColors.statusRedAccent)),
+            child: Text(
+              'Cerrar sesión',
+              style: AppTextStyles.button.copyWith(
+                color: AppColors.statusRedAccent,
+              ),
+            ),
           ),
         ],
       ),
@@ -434,7 +458,9 @@ class _AccountMenu extends StatelessWidget {
     return PopupMenuButton<void>(
       tooltip: signedIn ? 'Cuenta' : 'Respaldar en la nube',
       // Sin sesión se nota que los datos aún no están respaldados.
-      icon: Icon(signedIn ? Icons.account_circle_rounded : Icons.cloud_off_rounded),
+      icon: Icon(
+        signedIn ? Icons.account_circle_rounded : Icons.cloud_off_rounded,
+      ),
       color: AppColors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -453,27 +479,38 @@ class _AccountMenu extends StatelessWidget {
             onTap: () => Navigator.of(context).push(LoginScreen.route()),
             child: Row(
               children: [
-                const Icon(Icons.cloud_upload_rounded, color: AppColors.inkBorder, size: 20),
+                const Icon(
+                  Icons.cloud_upload_rounded,
+                  color: AppColors.inkBorder,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
-                Text('Crear cuenta o iniciar sesión', style: AppTextStyles.body),
+                Text(
+                  'Crear cuenta o iniciar sesión',
+                  style: AppTextStyles.body,
+                ),
               ],
             ),
           ),
         ] else ...[
-        PopupMenuItem<void>(
-          enabled: false,
-          child: Text(email ?? 'Tu cuenta', style: AppTextStyles.label),
-        ),
-        PopupMenuItem<void>(
-          onTap: () => _confirmSignOut(context),
-          child: Row(
-            children: [
-              const Icon(Icons.logout_rounded, color: AppColors.inkBorder, size: 20),
-              const SizedBox(width: 10),
-              Text('Cerrar sesión', style: AppTextStyles.body),
-            ],
+          PopupMenuItem<void>(
+            enabled: false,
+            child: Text(email ?? 'Tu cuenta', style: AppTextStyles.label),
           ),
-        ),
+          PopupMenuItem<void>(
+            onTap: () => _confirmSignOut(context),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.logout_rounded,
+                  color: AppColors.inkBorder,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Text('Cerrar sesión', style: AppTextStyles.body),
+              ],
+            ),
+          ),
         ],
       ],
     );

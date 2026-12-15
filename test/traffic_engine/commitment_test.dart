@@ -10,8 +10,19 @@ import 'package:green_pocket/features/traffic_engine/domain/usecases/evaluate_tr
 
 /// Compromisos fijos (docs/05_PERFILES.md, fase 2).
 void main() {
-  const spotify = Commitment(id: 's', title: 'Spotify', amount: 3.5, iconKey: 'spotify');
-  const bus = Commitment(id: 'b', title: 'Pasaje', amount: 1.25, isDaily: true, iconKey: 'bus');
+  const spotify = Commitment(
+    id: 's',
+    title: 'Spotify',
+    amount: 3.5,
+    iconKey: 'spotify',
+  );
+  const bus = Commitment(
+    id: 'b',
+    title: 'Pasaje',
+    amount: 1.25,
+    isDaily: true,
+    iconKey: 'bus',
+  );
 
   group('Monto apartado', () {
     test('uno mensual se aparta una vez', () {
@@ -162,7 +173,8 @@ void main() {
           )
           .get();
       expect(rows, hasLength(1));
-      expect(db.schemaVersion, 3);
+      // v3 creó la tabla de compromisos; versiones posteriores la conservan.
+      expect(db.schemaVersion, greaterThanOrEqualTo(3));
     });
   });
 }

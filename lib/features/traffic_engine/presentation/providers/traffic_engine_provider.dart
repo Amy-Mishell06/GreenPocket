@@ -37,13 +37,13 @@ class TrafficEngineProvider extends ChangeNotifier {
     SimulateWhatIf simulate = const SimulateWhatIf(),
     DateTime Function()? clock,
     Uuid uuid = const Uuid(),
-  })  : _budgetRepository = budgetRepository,
-        _expenseRepository = expenseRepository,
-        _evaluate = evaluate,
-        _recovery = recovery,
-        _simulate = simulate,
-        _clock = clock ?? DateTime.now,
-        _uuid = uuid;
+  }) : _budgetRepository = budgetRepository,
+       _expenseRepository = expenseRepository,
+       _evaluate = evaluate,
+       _recovery = recovery,
+       _simulate = simulate,
+       _clock = clock ?? DateTime.now,
+       _uuid = uuid;
 
   StreamSubscription<BudgetCycle?>? _cycleSub;
   StreamSubscription<List<Expense>>? _expensesSub;
@@ -78,6 +78,7 @@ class TrafficEngineProvider extends ChangeNotifier {
     }
     return null;
   }
+
   CycleSummary? get summary => _summary;
   TrafficStatus get status => _summary?.status ?? TrafficStatus.green;
 
@@ -101,13 +102,15 @@ class TrafficEngineProvider extends ChangeNotifier {
       _commitmentsSub = null;
       _commitments = const [];
       if (cycle != null) {
-        _commitmentsSub =
-            _budgetRepository.watchCommitments(cycle.id).listen((list) {
+        _commitmentsSub = _budgetRepository.watchCommitments(cycle.id).listen((
+          list,
+        ) {
           _commitments = list;
           notifyListeners();
         });
-        _expensesSub =
-            _expenseRepository.watchExpenses(cycle.id).listen((list) {
+        _expensesSub = _expenseRepository.watchExpenses(cycle.id).listen((
+          list,
+        ) {
           _expenses = list;
           _recompute();
         });
@@ -172,6 +175,8 @@ class TrafficEngineProvider extends ChangeNotifier {
     var todaySpent = 0.0;
     final byDay = <DateTime, double>{};
     for (final e in _expenses) {
+      // Los ingresos no son gasto: el motor los toma aparte (A5).
+      if (e.isIncome) continue;
       final day = BudgetCycle.dateOnly(e.spentAt);
       if (day == today) {
         todaySpent += e.amount;

@@ -7,17 +7,18 @@ import '../../domain/entities/expense.dart';
 
 extension ExpenseRowMapper on ExpenseRow {
   Expense toEntity() => Expense(
-        id: id,
-        cycleId: cycleId,
-        amount: MoneyFormatter.fromCents(amountCents),
-        category: ExpenseCategory.fromKey(category),
-        description: description,
-        source: ExpenseSource.fromKey(source),
-        spentAt: spentAt,
-        latitude: latitude,
-        longitude: longitude,
-        brokeMargin: brokeMargin,
-      );
+    id: id,
+    cycleId: cycleId,
+    amount: MoneyFormatter.fromCents(amountCents),
+    category: ExpenseCategory.fromKey(category),
+    description: description,
+    source: ExpenseSource.fromKey(source),
+    spentAt: spentAt,
+    latitude: latitude,
+    longitude: longitude,
+    brokeMargin: brokeMargin,
+    kind: ExpenseKind.fromKey(kind),
+  );
 }
 
 extension ExpenseMapper on Expense {
@@ -34,6 +35,7 @@ extension ExpenseMapper on Expense {
       latitude: Value(latitude),
       longitude: Value(longitude),
       brokeMargin: Value(brokeMargin),
+      kind: Value(kind.name),
       createdAt: Value(now),
       updatedAt: Value(now),
       isSynced: const Value(false),

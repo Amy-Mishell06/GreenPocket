@@ -11,6 +11,16 @@ enum ExpenseSource {
       .firstWhere((s) => s.name == key, orElse: () => ExpenseSource.manual);
 }
 
+/// Si el movimiento resta (gasto) o suma (ingreso) al dinero del ciclo (A5).
+enum ExpenseKind {
+  expense,
+  income;
+
+  static ExpenseKind fromKey(String key) => ExpenseKind.values
+      .firstWhere((k) => k.name == key, orElse: () => ExpenseKind.expense);
+}
+
+/// Un movimiento del ciclo: casi siempre un gasto, o un ingreso (A5).
 class Expense {
   final String id;
   final String cycleId;
@@ -25,6 +35,9 @@ class Expense {
   /// true si este gasto hizo que el día superara la cuota segura.
   final bool brokeMargin;
 
+  /// Gasto o ingreso. Los movimientos anteriores a v4 son gastos.
+  final ExpenseKind kind;
+
   const Expense({
     required this.id,
     required this.cycleId,
@@ -36,7 +49,10 @@ class Expense {
     this.latitude,
     this.longitude,
     this.brokeMargin = false,
+    this.kind = ExpenseKind.expense,
   });
+
+  bool get isIncome => kind == ExpenseKind.income;
 
   GeoPoint? get location => latitude != null && longitude != null
       ? GeoPoint(latitude!, longitude!)

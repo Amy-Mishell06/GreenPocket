@@ -901,6 +901,16 @@ class $ExpensesTable extends Expenses
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('expense'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -917,6 +927,7 @@ class $ExpensesTable extends Expenses
     latitude,
     longitude,
     brokeMargin,
+    kind,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1030,6 +1041,12 @@ class $ExpensesTable extends Expenses
         ),
       );
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
     return context;
   }
 
@@ -1095,6 +1112,10 @@ class $ExpensesTable extends Expenses
         DriftSqlType.bool,
         data['${effectivePrefix}broke_margin'],
       )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
     );
   }
 
@@ -1129,6 +1150,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
 
   /// true si este gasto hizo que el día superara la cuota segura.
   final bool brokeMargin;
+
+  /// expense | income (v4, A5). Un ingreso suma al dinero disponible.
+  final String kind;
   const ExpenseRow({
     required this.createdAt,
     required this.updatedAt,
@@ -1144,6 +1168,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     this.latitude,
     this.longitude,
     required this.brokeMargin,
+    required this.kind,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1168,6 +1193,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       map['longitude'] = Variable<double>(longitude);
     }
     map['broke_margin'] = Variable<bool>(brokeMargin);
+    map['kind'] = Variable<String>(kind);
     return map;
   }
 
@@ -1193,6 +1219,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           ? const Value.absent()
           : Value(longitude),
       brokeMargin: Value(brokeMargin),
+      kind: Value(kind),
     );
   }
 
@@ -1216,6 +1243,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       latitude: serializer.fromJson<double?>(json['latitude']),
       longitude: serializer.fromJson<double?>(json['longitude']),
       brokeMargin: serializer.fromJson<bool>(json['brokeMargin']),
+      kind: serializer.fromJson<String>(json['kind']),
     );
   }
   @override
@@ -1236,6 +1264,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       'latitude': serializer.toJson<double?>(latitude),
       'longitude': serializer.toJson<double?>(longitude),
       'brokeMargin': serializer.toJson<bool>(brokeMargin),
+      'kind': serializer.toJson<String>(kind),
     };
   }
 
@@ -1254,6 +1283,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     Value<double?> latitude = const Value.absent(),
     Value<double?> longitude = const Value.absent(),
     bool? brokeMargin,
+    String? kind,
   }) => ExpenseRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1269,6 +1299,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     latitude: latitude.present ? latitude.value : this.latitude,
     longitude: longitude.present ? longitude.value : this.longitude,
     brokeMargin: brokeMargin ?? this.brokeMargin,
+    kind: kind ?? this.kind,
   );
   ExpenseRow copyWithCompanion(ExpensesCompanion data) {
     return ExpenseRow(
@@ -1292,6 +1323,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       brokeMargin: data.brokeMargin.present
           ? data.brokeMargin.value
           : this.brokeMargin,
+      kind: data.kind.present ? data.kind.value : this.kind,
     );
   }
 
@@ -1311,7 +1343,8 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           ..write('spentAt: $spentAt, ')
           ..write('latitude: $latitude, ')
           ..write('longitude: $longitude, ')
-          ..write('brokeMargin: $brokeMargin')
+          ..write('brokeMargin: $brokeMargin, ')
+          ..write('kind: $kind')
           ..write(')'))
         .toString();
   }
@@ -1332,6 +1365,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     latitude,
     longitude,
     brokeMargin,
+    kind,
   );
   @override
   bool operator ==(Object other) =>
@@ -1350,7 +1384,8 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           other.spentAt == this.spentAt &&
           other.latitude == this.latitude &&
           other.longitude == this.longitude &&
-          other.brokeMargin == this.brokeMargin);
+          other.brokeMargin == this.brokeMargin &&
+          other.kind == this.kind);
 }
 
 class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
@@ -1368,6 +1403,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   final Value<double?> latitude;
   final Value<double?> longitude;
   final Value<bool> brokeMargin;
+  final Value<String> kind;
   final Value<int> rowid;
   const ExpensesCompanion({
     this.createdAt = const Value.absent(),
@@ -1384,6 +1420,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     this.latitude = const Value.absent(),
     this.longitude = const Value.absent(),
     this.brokeMargin = const Value.absent(),
+    this.kind = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExpensesCompanion.insert({
@@ -1401,6 +1438,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     this.latitude = const Value.absent(),
     this.longitude = const Value.absent(),
     this.brokeMargin = const Value.absent(),
+    this.kind = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        cycleId = Value(cycleId),
@@ -1422,6 +1460,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     Expression<double>? latitude,
     Expression<double>? longitude,
     Expression<bool>? brokeMargin,
+    Expression<String>? kind,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1439,6 +1478,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       if (brokeMargin != null) 'broke_margin': brokeMargin,
+      if (kind != null) 'kind': kind,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1458,6 +1498,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     Value<double?>? latitude,
     Value<double?>? longitude,
     Value<bool>? brokeMargin,
+    Value<String>? kind,
     Value<int>? rowid,
   }) {
     return ExpensesCompanion(
@@ -1475,6 +1516,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       brokeMargin: brokeMargin ?? this.brokeMargin,
+      kind: kind ?? this.kind,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1524,6 +1566,9 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
     if (brokeMargin.present) {
       map['broke_margin'] = Variable<bool>(brokeMargin.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1547,6 +1592,7 @@ class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
           ..write('latitude: $latitude, ')
           ..write('longitude: $longitude, ')
           ..write('brokeMargin: $brokeMargin, ')
+          ..write('kind: $kind, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3352,6 +3398,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<double?> latitude,
   Value<double?> longitude,
   Value<bool> brokeMargin,
+  Value<String> kind,
   Value<int> rowid,
 });
 typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
@@ -3369,6 +3416,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<double?> latitude,
   Value<double?> longitude,
   Value<bool> brokeMargin,
+  Value<String> kind,
   Value<int> rowid,
 });
 
@@ -3465,6 +3513,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<bool> get brokeMargin => $composableBuilder(
     column: $table.brokeMargin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3566,6 +3619,11 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$BudgetCyclesTableOrderingComposer get cycleId {
     final $$BudgetCyclesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3644,6 +3702,9 @@ class $$ExpensesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
   $$BudgetCyclesTableAnnotationComposer get cycleId {
     final $$BudgetCyclesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -3710,6 +3771,7 @@ class $$ExpensesTableTableManager
                 Value<double?> latitude = const Value.absent(),
                 Value<double?> longitude = const Value.absent(),
                 Value<bool> brokeMargin = const Value.absent(),
+                Value<String> kind = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion(
                 createdAt: createdAt,
@@ -3726,6 +3788,7 @@ class $$ExpensesTableTableManager
                 latitude: latitude,
                 longitude: longitude,
                 brokeMargin: brokeMargin,
+                kind: kind,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3744,6 +3807,7 @@ class $$ExpensesTableTableManager
                 Value<double?> latitude = const Value.absent(),
                 Value<double?> longitude = const Value.absent(),
                 Value<bool> brokeMargin = const Value.absent(),
+                Value<String> kind = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion.insert(
                 createdAt: createdAt,
@@ -3760,6 +3824,7 @@ class $$ExpensesTableTableManager
                 latitude: latitude,
                 longitude: longitude,
                 brokeMargin: brokeMargin,
+                kind: kind,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

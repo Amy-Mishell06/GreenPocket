@@ -81,6 +81,9 @@ class Expenses extends Table with SyncColumns {
   /// true si este gasto hizo que el día superara la cuota segura.
   BoolColumn get brokeMargin => boolean().withDefault(const Constant(false))();
 
+  /// expense | income (v4, A5). Un ingreso suma al dinero disponible.
+  TextColumn get kind => text().withDefault(const Constant('expense'))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -19,25 +19,27 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   /// [executor] permite inyectar una base en memoria en pruebas.
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'greenpocket'));
+    : super(executor ?? driftDatabase(name: 'greenpocket'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        onUpgrade: (m, from, to) async {
-          // v2: perfil del usuario en cada ciclo.
-          if (from < 2) await m.addColumn(budgetCycles, budgetCycles.profile);
-          // v3: compromisos fijos apartados al iniciar el ciclo.
-          if (from < 3) {
-            await m.addColumn(budgetCycles, budgetCycles.reservedCents);
-            await m.createTable(cycleCommitments);
-          }
-        },
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      // v2: perfil del usuario en cada ciclo.
+      if (from < 2) await m.addColumn(budgetCycles, budgetCycles.profile);
+      // v3: compromisos fijos apartados al iniciar el ciclo.
+      if (from < 3) {
+        await m.addColumn(budgetCycles, budgetCycles.reservedCents);
+        await m.createTable(cycleCommitments);
+      }
+      // v4: ingresos además de gastos (A5).
+      if (from < 4) await m.addColumn(expenses, expenses.kind);
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
 }
