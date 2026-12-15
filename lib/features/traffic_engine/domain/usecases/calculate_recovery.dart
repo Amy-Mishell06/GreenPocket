@@ -15,16 +15,15 @@ class CalculateRecovery {
     required CycleSummary summary,
     required DateTime today,
   }) {
-    final elapsedIncludingToday = cycle.elapsedDaysBefore(today) + 1;
-    final plannedToEndOfToday = cycle.plannedDaily * elapsedIncludingToday;
-    final deficit = summary.totalSpent - plannedToEndOfToday;
+    // Lo planificado hasta hoy ya incluye los ingresos (A5).
+    final deficit = summary.totalSpent - summary.plannedThroughToday;
 
     final daysAfterToday = summary.daysLeft - 1;
     if (deficit <= 0.004 || daysAfterToday <= 0) return const [];
 
     // Lo que queda para gastar cada día del recorte (A1).
     double allowance(double cut) {
-      final left = cycle.plannedDaily - cut;
+      final left = summary.plannedDaily - cut;
       return left > 0 ? left : 0;
     }
 
@@ -41,24 +40,28 @@ class CalculateRecovery {
     final expressDays = daysAfterToday < TrafficThresholds.expressRecoveryDays
         ? daysAfterToday
         : TrafficThresholds.expressRecoveryDays;
-    plans.add(CompensationPlan(
-      mode: CompensationMode.express,
-      deficit: deficit,
-      dailyCut: deficit / expressDays,
-      daysAffected: expressDays,
-      dailyAllowance: allowance(deficit / expressDays),
-    ));
+    plans.add(
+      CompensationPlan(
+        mode: CompensationMode.express,
+        deficit: deficit,
+        dailyCut: deficit / expressDays,
+        daysAffected: expressDays,
+        dailyAllowance: allowance(deficit / expressDays),
+      ),
+    );
 
     final tomorrow = DateTime.utc(today.year, today.month, today.day + 1);
     final weekendDays = cycle.weekendDaysFrom(tomorrow);
     if (weekendDays > 0) {
-      plans.add(CompensationPlan(
-        mode: CompensationMode.weekend,
-        deficit: deficit,
-        dailyCut: deficit / weekendDays,
-        daysAffected: weekendDays,
-        dailyAllowance: allowance(deficit / weekendDays),
-      ));
+      plans.add(
+        CompensationPlan(
+          mode: CompensationMode.weekend,
+          deficit: deficit,
+          dailyCut: deficit / weekendDays,
+          daysAffected: weekendDays,
+          dailyAllowance: allowance(deficit / weekendDays),
+        ),
+      );
     }
 
     return plans;

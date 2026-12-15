@@ -11,8 +11,8 @@ class SimulateWhatIf {
   const SimulateWhatIf({
     EvaluateTrafficStatus evaluate = const EvaluateTrafficStatus(),
     CalculateRecovery recovery = const CalculateRecovery(),
-  })  : _evaluate = evaluate,
-        _recovery = recovery;
+  }) : _evaluate = evaluate,
+       _recovery = recovery;
 
   WhatIfResult call({
     required BudgetCycle cycle,
@@ -21,6 +21,7 @@ class SimulateWhatIf {
     required double amount,
     required DateTime today,
     Map<DateTime, double> spentByDay = const {},
+    Map<DateTime, double> incomeByDay = const {},
   }) {
     final before = _evaluate(
       cycle: cycle,
@@ -28,6 +29,7 @@ class SimulateWhatIf {
       spentToday: spentToday,
       today: today,
       spentByDay: spentByDay,
+      incomeByDay: incomeByDay,
     );
     final after = _evaluate(
       cycle: cycle,
@@ -35,6 +37,7 @@ class SimulateWhatIf {
       spentToday: spentToday + amount,
       today: today,
       spentByDay: spentByDay,
+      incomeByDay: incomeByDay,
     );
 
     return WhatIfResult(

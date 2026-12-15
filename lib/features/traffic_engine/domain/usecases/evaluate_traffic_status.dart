@@ -2,12 +2,14 @@ import '../../../../core/constants/traffic_thresholds.dart';
 import '../entities/budget_cycle.dart';
 import '../entities/compensation_mode.dart';
 import '../entities/cycle_summary.dart';
+import '../entities/daily_plan.dart';
 import '../entities/traffic_status.dart';
 
 /// Calcula el semáforo de hoy.
 ///
 /// Reglas:
-/// 1. Plan diario = presupuesto / días del ciclo.
+/// 1. Plan diario = presupuesto / días del ciclo. Un ingreso se reparte
+///    entre el día en que llegó y los que quedan (ver [DailyPlan], A5).
 /// 2. Comparando lo gastado antes de hoy con lo planificado:
 ///    - si se gastó MENOS → la diferencia es el Ahorro Base.
 ///    - si se gastó MÁS   → la diferencia es un déficit.
@@ -25,26 +27,29 @@ class EvaluateTrafficStatus {
   /// [spentByDay]: gasto de cada día anterior a hoy (clave: [BudgetCycle.dateOnly]).
   /// Solo lo usa el Modo Express para saber cuándo empezó su ventana; si
   /// viene vacío se asume que la ventana empieza hoy.
+  /// [incomeByDay]: ingresos recibidos hasta hoy, por día (A5).
   CycleSummary call({
     required BudgetCycle cycle,
     required double spentBeforeToday,
     required double spentToday,
     required DateTime today,
     Map<DateTime, double> spentByDay = const {},
+    Map<DateTime, double> incomeByDay = const {},
   }) {
-    final planned = cycle.plannedDaily;
+    final plan = DailyPlan(cycle, incomeByDay: incomeByDay);
     final elapsed = cycle.elapsedDaysBefore(today);
     final daysLeft = cycle.daysLeftIncluding(today);
+    final planned = plan.on(elapsed);
 
-    final plannedSoFar = planned * elapsed;
+    final plannedSoFar = plan.through(elapsed);
     final baseSavings = _positive(plannedSoFar - spentBeforeToday);
     final deficit = _positive(spentBeforeToday - plannedSoFar);
 
-    final cut = _todayCut(cycle, deficit, today, daysLeft, spentByDay);
+    final cut = _todayCut(cycle, plan, deficit, today, daysLeft, spentByDay);
     final quota = _positive(planned - cut);
 
     final status = _status(
-      budget: cycle.spendable,
+      budget: plan.spendable,
       totalSpent: spentBeforeToday + spentToday,
       spentToday: spentToday,
       quota: quota,
@@ -54,19 +59,22 @@ class EvaluateTrafficStatus {
     return CycleSummary(
       status: status,
       plannedDaily: planned,
+      plannedThroughToday: plannedSoFar + planned,
       todayQuota: quota,
       spentToday: spentToday,
       spentBeforeToday: spentBeforeToday,
       baseSavings: baseSavings,
       deficit: deficit,
       daysLeft: daysLeft,
-      budget: cycle.spendable,
+      budget: plan.spendable,
+      income: plan.totalIncome,
     );
   }
 
   /// Cuánto se recorta hoy para pagar el déficit según el modo elegido.
   double _todayCut(
     BudgetCycle cycle,
+    DailyPlan plan,
     double deficit,
     DateTime today,
     int daysLeft,
@@ -78,7 +86,7 @@ class EvaluateTrafficStatus {
       case CompensationMode.soft:
         return deficit / daysLeft;
       case CompensationMode.express:
-        final remaining = _expressDaysRemaining(cycle, today, spentByDay);
+        final remaining = _expressDaysRemaining(cycle, plan, today, spentByDay);
         if (remaining <= 0) return deficit / daysLeft; // ventana vencida: suave
         return deficit / (remaining < daysLeft ? remaining : daysLeft);
       case CompensationMode.weekend:
@@ -96,6 +104,7 @@ class EvaluateTrafficStatus {
   /// ventana) y el déficit queda saldado de verdad en 3 días.
   int _expressDaysRemaining(
     BudgetCycle cycle,
+    DailyPlan plan,
     DateTime today,
     Map<DateTime, double> spentByDay,
   ) {
@@ -111,7 +120,7 @@ class EvaluateTrafficStatus {
     for (var k = 1; k <= elapsed; k++) {
       final day = DateTime.utc(start.year, start.month, start.day + k - 1);
       spent += spentByDay[day] ?? 0;
-      final deficit = _positive(spent - cycle.plannedDaily * k);
+      final deficit = _positive(spent - plan.through(k));
       if (deficit > previousDeficit + 0.004) windowStart = k;
       previousDeficit = deficit;
     }

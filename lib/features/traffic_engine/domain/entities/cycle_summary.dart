@@ -4,8 +4,12 @@ import 'traffic_status.dart';
 class CycleSummary {
   final TrafficStatus status;
 
-  /// Presupuesto del ciclo / días totales.
+  /// Lo planificado para hoy: presupuesto libre / días del ciclo, más la
+  /// parte de los ingresos que le toca a hoy (A5).
   final double plannedDaily;
+
+  /// Todo lo planificado desde el primer día hasta hoy incluido.
+  final double plannedThroughToday;
 
   /// Cuota segura de hoy (planificado menos el recorte de compensación).
   final double todayQuota;
@@ -22,12 +26,17 @@ class CycleSummary {
   /// Días que quedan, contando hoy.
   final int daysLeft;
 
-  /// Lo que se puede gastar en el ciclo: presupuesto menos compromisos.
+  /// Lo que se puede gastar en el ciclo: presupuesto menos compromisos,
+  /// más los ingresos recibidos.
   final double budget;
+
+  /// Ingresos recibidos en el ciclo hasta hoy (A5).
+  final double income;
 
   const CycleSummary({
     required this.status,
     required this.plannedDaily,
+    required this.plannedThroughToday,
     required this.todayQuota,
     required this.spentToday,
     required this.spentBeforeToday,
@@ -35,6 +44,7 @@ class CycleSummary {
     required this.deficit,
     required this.daysLeft,
     required this.budget,
+    this.income = 0,
   });
 
   /// "Disponible seguro hoy" (nunca negativo).
