@@ -151,7 +151,7 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
       initialDate: _end,
       firstDate: _start,
       lastDate: DateTime(_start.year + 1, _start.month, _start.day),
-      helpText: 'Último día del ciclo',
+      helpText: 'Último día del presupuesto',
     );
     if (picked != null) {
       setState(() {
@@ -201,7 +201,7 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = 'No se pudo guardar el ciclo. Inténtalo de nuevo.';
+          _error = 'No se pudo guardar el presupuesto. Inténtalo de nuevo.';
         });
       }
       return;
@@ -220,10 +220,10 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
           borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: AppColors.inkBorder, width: 2),
         ),
-        title: Text('¿Cerrar el ciclo actual?', style: AppTextStyles.title),
+        title: Text('¿Cerrar el presupuesto actual?', style: AppTextStyles.title),
         content: Text(
-          'Tu ciclo actual todavía no termina. Si empiezas uno nuevo, '
-          'el semáforo se reinicia y los gastos registrados se quedan en el ciclo anterior.',
+          'Tu presupuesto actual todavía no termina. Si creas uno nuevo, '
+          'el semáforo se reinicia y los gastos registrados se quedan en el presupuesto anterior.',
           style: AppTextStyles.body,
         ),
         actions: [
@@ -258,7 +258,7 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
     final profile = _profile;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tu ciclo')),
+      appBar: AppBar(title: const Text('Tu presupuesto')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -283,9 +283,44 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
             ],
             // El resto aparece al elegir un perfil, ya con sus valores sugeridos.
             if (profile != null) ...[
+              // Primero cuánto dura y después cuánto hay: el monto se piensa
+              // "para esos días".
               const SizedBox(height: 16),
+              Text('¿Para cuántos días?', style: AppTextStyles.title),
+              const SizedBox(height: 4),
               Text(
-                '¿Cuánto tienes para este ciclo?',
+                'Hasta tu próximo pago: una semana, una quincena o un mes.',
+                style: AppTextStyles.label,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final days in profile.cycleDays)
+                    NeoChip(
+                      label: _durationLabel(days),
+                      selected: _presetDays == days,
+                      onTap: () => setState(() {
+                        _presetDays = days;
+                        _end = _endAfter(days);
+                      }),
+                    ),
+                  NeoChip(
+                    label: 'Otra fecha',
+                    selected: _presetDays == null,
+                    onTap: _pickEnd,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Del ${DateFormatter.shortDate(_start)} al ${DateFormatter.shortDate(_end)} · $_days días',
+                style: AppTextStyles.label,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                '¿Cuánto tienes para esos días?',
                 style: AppTextStyles.title,
               ),
               const SizedBox(height: 4),
@@ -319,34 +354,6 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
                   ],
                 ),
               ],
-              const SizedBox(height: 20),
-              Text('Duración', style: AppTextStyles.button),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final days in profile.cycleDays)
-                    NeoChip(
-                      label: _durationLabel(days),
-                      selected: _presetDays == days,
-                      onTap: () => setState(() {
-                        _presetDays = days;
-                        _end = _endAfter(days);
-                      }),
-                    ),
-                  NeoChip(
-                    label: 'Otra fecha',
-                    selected: _presetDays == null,
-                    onTap: _pickEnd,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Del ${DateFormatter.shortDate(_start)} al ${DateFormatter.shortDate(_end)} · $_days días',
-                style: AppTextStyles.label,
-              ),
               const SizedBox(height: 20),
               Text('Compromisos fijos', style: AppTextStyles.button),
               const SizedBox(height: 2),
@@ -390,6 +397,8 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
                   onUseSoft: () => setState(() => _mode = CompensationMode.soft),
                 ),
               ],
+              const SizedBox(height: 12),
+              const _UnplannedExpensesNote(),
               const SizedBox(height: 20),
               Text(
                 'Si te pasas, ¿cómo compensar?',
@@ -448,7 +457,7 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
               SizedBox(
                 width: double.infinity,
                 child: NeoButton(
-                  label: _saving ? 'Guardando…' : 'Empezar ciclo',
+                  label: _saving ? 'Guardando…' : 'Crear presupuesto',
                   icon: Icons.play_arrow_rounded,
                   onPressed: _saving ? null : _save,
                 ),
@@ -687,6 +696,30 @@ class _CommitmentOption extends StatelessWidget {
   }
 }
 
+/// Recordatorio al cerrar los compromisos fijos: lo que no está en la lista
+/// no se aparta, así que hay que registrarlo como gasto cuando ocurra.
+class _UnplannedExpensesNote extends StatelessWidget {
+  const _UnplannedExpensesNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.edit_note_rounded, size: 20, color: AppColors.inkBorder),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Si gastas en algo que no está en esta lista, aunque se repita '
+            '(un pasaje extra, una salida), regístralo como gasto ese día.',
+            style: AppTextStyles.label,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Aviso cuando los compromisos se llevan gran parte del presupuesto.
 class _HeavyCommitmentsWarning extends StatelessWidget {
   final double share;
@@ -799,7 +832,7 @@ class _AmountDialogState extends State<_AmountDialog> {
       ),
       content: NeoTextField(
         controller: _ctrl,
-        label: preset.isDaily ? 'Monto por día' : 'Monto del ciclo',
+        label: preset.isDaily ? 'Monto por día' : 'Monto total',
         prefixText: '\$ ',
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: TextInputAction.done,

@@ -47,8 +47,8 @@ class CycleEndedCard extends StatelessWidget {
                 : MochiGreeting.sigh,
             mood: underBudget ? MochiMood.happy : MochiMood.worried,
             semanticsLabel: underBudget
-                ? '¡Cerraste el ciclo con dinero de sobra!'
-                : 'Este ciclo te pasaste. El próximo lo logramos.',
+                ? '¡Cerraste tu presupuesto con dinero de sobra!'
+                : 'Esta vez te pasaste. El próximo lo logramos.',
           ),
         ),
       ],
@@ -63,7 +63,7 @@ class CycleEndedCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Tu ciclo terminó', style: AppTextStyles.title),
+          Text('Tu presupuesto terminó', style: AppTextStyles.title),
           const SizedBox(height: 10),
           Text(
             left >= 0 ? 'Te sobró' : 'Te pasaste',
@@ -89,7 +89,7 @@ class CycleEndedCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: NeoButton(
-              label: 'Empezar nuevo ciclo',
+              label: 'Crear nuevo presupuesto',
               icon: Icons.play_arrow_rounded,
               backgroundColor: AppColors.surfaceCard,
               onPressed: onStartNew,

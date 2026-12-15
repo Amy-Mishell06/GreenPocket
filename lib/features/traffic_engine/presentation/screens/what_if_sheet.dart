@@ -117,7 +117,7 @@ class _WhatIfSheetState extends State<WhatIfSheet> {
               ),
               const SizedBox(height: 18),
               if (result == null)
-                Text('Configura un ciclo primero.', style: AppTextStyles.body)
+                Text('Crea un presupuesto primero.', style: AppTextStyles.body)
               else ...[
                 // Mochi asomado sobre la compra: su cara cambia en vivo con el
                 // slider (Verde feliz → Amarillo preocupado → Rojo alarmado).

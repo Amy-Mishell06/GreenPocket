@@ -115,10 +115,10 @@ class ExpensesProvider extends ChangeNotifier {
   }) async {
     final cycle = _engine.cycle;
     if (cycle == null) {
-      throw StateError('No hay un ciclo activo para registrar el gasto.');
+      throw StateError('No hay un presupuesto activo para registrar el gasto.');
     }
     if (_engine.cycleEnded) {
-      throw StateError('Tu ciclo ya terminó. Empieza uno nuevo para registrar gastos.');
+      throw StateError('Tu presupuesto ya terminó. Crea uno nuevo para registrar gastos.');
     }
 
     // Un ingreso (A5) nunca rompe el margen ni cuenta para Zonas de Fuga.

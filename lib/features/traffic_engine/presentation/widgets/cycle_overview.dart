@@ -51,7 +51,7 @@ class CycleOverview extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'En este ciclo no apartaste compromisos fijos.',
+              'En este presupuesto no apartaste compromisos fijos.',
               style: AppTextStyles.label,
             ),
           )
@@ -94,7 +94,7 @@ class CycleOverview extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: NeoButton(
-            label: 'Nuevo ciclo',
+            label: 'Nuevo presupuesto',
             icon: Icons.autorenew_rounded,
             backgroundColor: AppColors.surfaceCard,
             onPressed: onStartNew,
@@ -142,7 +142,7 @@ class _HeaderCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  profile == null ? 'Tu ciclo' : 'Perfil ${profile.label}',
+                  profile == null ? 'Tu presupuesto' : 'Perfil ${profile.label}',
                   style: AppTextStyles.button,
                 ),
                 Text(
@@ -182,7 +182,7 @@ class _SplitCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Line('Presupuesto', cycle.budget, style: AppTextStyles.button),
+          _Line('Monto total', cycle.budget, style: AppTextStyles.button),
           if (cycle.reserved > 0)
             _Line('Compromisos fijos', -cycle.reserved, swatch: AppColors.savingsPurple),
           _Line('Gastado', -spent, swatch: AppColors.statusYellowAccent),
