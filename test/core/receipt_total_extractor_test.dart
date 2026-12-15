@@ -1,9 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:green_pocket/core/utils/receipt_total_extractor.dart';
 
-/// Línea de OCR con posición: [y] es la altura en la foto y [x] el margen izquierdo.
-OcrLine line(String text, double y, {double x = 20, double width = 150}) =>
-    OcrLine(text, top: y, bottom: y + 16, left: x, right: x + width);
+/// Línea de OCR con posición: [y] es la altura en la foto, [x] el margen
+/// izquierdo y [height] el alto de la línea.
+OcrLine line(
+  String text,
+  double y, {
+  double x = 20,
+  double width = 150,
+  double height = 16,
+}) => OcrLine(text, top: y, bottom: y + height, left: x, right: x + width);
 
 void main() {
   const extractor = ReceiptTotalExtractor();

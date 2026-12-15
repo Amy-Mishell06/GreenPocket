@@ -45,7 +45,7 @@ class ReceiptOcrDataSource {
       ];
 
       final total = _extractor.extractLines(lines);
-      _logForTests(lines, total);
+      _logForTests(lines, total, photo.path);
       return OcrResult(total: total, rawText: result.text);
     } finally {
       await recognizer.close();
@@ -54,13 +54,18 @@ class ReceiptOcrDataSource {
 
   /// Solo en modo debug: imprime en la consola lo que leyó el OCR, para
   /// copiar los recibos que fallan y convertirlos en pruebas (tarea A3).
-  void _logForTests(List<OcrLine> lines, double? total) {
+  /// `tool/ocr_logcat_to_fixtures.py` pasa este bloque a
+  /// `test/fixtures/receipts/`. Incluye el alto de cada línea porque el
+  /// extractor lo usa para saber qué monto está en la fila del TOTAL.
+  void _logForTests(List<OcrLine> lines, double? total, String photoPath) {
     if (!kDebugMode) return;
     debugPrint('===== OCR recibo (total detectado: $total) =====');
+    debugPrint('foto: $photoPath');
     final sorted = [...lines]..sort((a, b) => a.top.compareTo(b.top));
     for (final l in sorted) {
       debugPrint("line('${l.text.replaceAll("'", "")}', ${l.top.round()}, "
-          'x: ${l.left.round()}, width: ${(l.right - l.left).round()}),');
+          'x: ${l.left.round()}, width: ${(l.right - l.left).round()}, '
+          'height: ${(l.bottom - l.top).round()}),');
     }
     debugPrint('===== fin OCR =====');
   }
