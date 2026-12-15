@@ -22,6 +22,7 @@ class ExpensesProvider extends ChangeNotifier {
   final LocationDataSource _location;
   final TrafficEngineProvider _engine;
   final FindLeakZoneAt _findZone;
+  final LeakZoneWindow _window;
   final Uuid _uuid;
 
   ExpensesProvider({
@@ -31,6 +32,7 @@ class ExpensesProvider extends ChangeNotifier {
     required LocationDataSource location,
     required TrafficEngineProvider engine,
     FindLeakZoneAt findZone = const FindLeakZoneAt(),
+    LeakZoneWindow window = const LeakZoneWindow(),
     Uuid uuid = const Uuid(),
   })  : _addExpense = addExpense,
         _expenseRepository = expenseRepository,
@@ -38,13 +40,28 @@ class ExpensesProvider extends ChangeNotifier {
         _location = location,
         _engine = engine,
         _findZone = findZone,
+        _window = window,
         _uuid = uuid;
 
   StreamSubscription<List<LeakZone>>? _zonesSub;
   List<LeakZone> _zones = const [];
   LeakZone? _currentZone;
+  GeoPoint? _lastPoint;
+  String? _cycleId;
 
-  List<LeakZone> get zones => _zones;
+  /// Desde cuándo cuentan las zonas: inicio del ciclo, máximo 30 días (A2).
+  DateTime? get _since {
+    final cycle = _engine.cycle;
+    if (cycle == null) return null;
+    return _window(cycleStart: cycle.startDate, now: DateTime.now());
+  }
+
+  /// Solo las zonas activas del ciclo actual (las caducadas no se muestran).
+  List<LeakZone> get zones {
+    final since = _since;
+    if (since == null) return const [];
+    return [for (final z in _zones) if (z.isActiveSince(since)) z];
+  }
 
   /// Zona de Fuga donde está el usuario ahora mismo (alerta preventiva).
   LeakZone? get currentZone => _currentZone;
@@ -58,14 +75,32 @@ class ExpensesProvider extends ChangeNotifier {
   void init() {
     _zonesSub ??= _leakZoneRepository.watchZones().listen((z) {
       _zones = z;
+      _refreshCurrentZone();
       notifyListeners();
     });
+    _cycleId = _engine.cycle?.id;
+    _engine.addListener(_onEngineChanged);
+  }
+
+  /// Al empezar un ciclo nuevo, la alerta del ciclo anterior desaparece.
+  void _onEngineChanged() {
+    final id = _engine.cycle?.id;
+    if (id == _cycleId) return;
+    _cycleId = id;
+    _refreshCurrentZone();
+    notifyListeners();
+  }
+
+  void _refreshCurrentZone() {
+    final point = _lastPoint;
+    _currentZone = point == null ? null : _findZone(point, zones);
   }
 
   /// Obtiene la ubicación y revisa si el usuario está en una Zona de Fuga.
   Future<GeoPoint?> locate() async {
     final point = await _location.currentPoint();
-    _currentZone = point == null ? null : _findZone(point, _zones);
+    _lastPoint = point;
+    _refreshCurrentZone();
     notifyListeners();
     return point;
   }
@@ -101,7 +136,7 @@ class ExpensesProvider extends ChangeNotifier {
       longitude: point?.longitude,
       brokeMargin: brokeMargin,
     );
-    final result = await _addExpense(expense);
+    final result = await _addExpense(expense, since: _since);
     _lastSaved = expense;
     notifyListeners();
     return result;
@@ -116,6 +151,7 @@ class ExpensesProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _engine.removeListener(_onEngineChanged);
     _zonesSub?.cancel();
     super.dispose();
   }
