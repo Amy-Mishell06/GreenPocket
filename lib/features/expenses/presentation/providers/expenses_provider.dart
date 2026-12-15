@@ -111,6 +111,7 @@ class ExpensesProvider extends ChangeNotifier {
     required String description,
     required ExpenseSource source,
     GeoPoint? point,
+    ExpenseKind kind = ExpenseKind.expense,
   }) async {
     final cycle = _engine.cycle;
     if (cycle == null) {
@@ -120,21 +121,26 @@ class ExpensesProvider extends ChangeNotifier {
       throw StateError('Tu ciclo ya terminó. Empieza uno nuevo para registrar gastos.');
     }
 
+    // Un ingreso (A5) nunca rompe el margen ni cuenta para Zonas de Fuga.
+    final isIncome = kind == ExpenseKind.income;
+
     // ¿Este gasto hace que el día supere la cuota segura?
-    final simulation = _engine.simulate(amount);
+    final simulation = isIncome ? null : _engine.simulate(amount);
     final brokeMargin = (simulation?.after.overToday ?? 0) > 0.004;
 
+    final fallbackTitle = isIncome ? 'Ingreso' : category.label;
     final expense = Expense(
       id: _uuid.v4(),
       cycleId: cycle.id,
       amount: amount,
-      category: category,
-      description: description.trim().isEmpty ? category.label : description.trim(),
+      category: isIncome ? ExpenseCategory.other : category,
+      description: description.trim().isEmpty ? fallbackTitle : description.trim(),
       source: source,
       spentAt: DateTime.now(),
-      latitude: point?.latitude,
-      longitude: point?.longitude,
+      latitude: isIncome ? null : point?.latitude,
+      longitude: isIncome ? null : point?.longitude,
       brokeMargin: brokeMargin,
+      kind: kind,
     );
     final result = await _addExpense(expense, since: _since);
     _lastSaved = expense;

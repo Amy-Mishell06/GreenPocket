@@ -5,7 +5,7 @@ import '../../../../core/utils/money_formatter.dart';
 import '../../domain/entities/expense.dart';
 import 'category_icon.dart';
 
-/// Fila de un gasto. Deslizar a la izquierda lo elimina.
+/// Fila de un movimiento (gasto o ingreso). Deslizar a la izquierda lo elimina.
 class ExpenseTile extends StatelessWidget {
   final Expense expense;
   final VoidCallback onDelete;
@@ -44,13 +44,19 @@ class ExpenseTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: expense.brokeMargin
-                    ? AppColors.statusRedBg
-                    : AppColors.statusGreenBg,
+                color: expense.isIncome
+                    ? AppColors.statusGreenAccent
+                    : expense.brokeMargin
+                        ? AppColors.statusRedBg
+                        : AppColors.statusGreenBg,
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.inkBorder, width: 2),
               ),
-              child: Icon(expense.category.icon, size: 20, color: AppColors.inkBorder),
+              child: Icon(
+                expense.isIncome ? Icons.savings_rounded : expense.category.icon,
+                size: 20,
+                color: AppColors.inkBorder,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -80,7 +86,11 @@ class ExpenseTile extends StatelessWidget {
                 ],
               ),
             ),
-            Text('-${MoneyFormatter.format(expense.amount)}', style: AppTextStyles.amount),
+            // Ingreso con "+" (y círculo verde), gasto con "-" (A5).
+            Text(
+              '${expense.isIncome ? '+' : '-'}${MoneyFormatter.format(expense.amount)}',
+              style: AppTextStyles.amount,
+            ),
           ],
         ),
       ),

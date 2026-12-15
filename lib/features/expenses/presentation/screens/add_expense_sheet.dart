@@ -19,7 +19,7 @@ import '../widgets/category_icon.dart';
 import '../widgets/impact_preview_card.dart';
 import '../widgets/leak_zone_banner.dart';
 
-/// Abre el registro rápido de gasto (manual, voz u OCR).
+/// Abre el registro rápido de gasto o ingreso (manual, voz u OCR).
 Future<void> showAddExpenseSheet(BuildContext context, {double? initialAmount}) {
   return showModalBottomSheet<void>(
     context: context,
@@ -50,6 +50,10 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   ExpenseCategory _category = ExpenseCategory.food;
   ExpenseSource _source = ExpenseSource.manual;
+
+  /// Gasto (−) o ingreso (+), A5.
+  ExpenseKind _kind = ExpenseKind.expense;
+  bool get _isIncome => _kind == ExpenseKind.income;
   GeoPoint? _point;
   bool _locating = true;
   bool _listening = false;
@@ -104,7 +108,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
     setState(() {
       _listening = true;
-      _hint = 'Escuchando… di algo como "Café 2.75".';
+      _hint = _isIncome
+          ? 'Escuchando… di algo como "Me pagaron 20 dólares".'
+          : 'Escuchando… di algo como "Café 2.75".';
     });
 
     await _speech.listen(
@@ -176,18 +182,30 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             description: _descCtrl.text,
             source: _source,
             point: _point,
+            kind: _kind,
           );
     } catch (e) {
       if (mounted) {
         setState(() {
           _saving = false;
-          _hint = e is StateError ? e.message : 'No se pudo guardar el gasto. Inténtalo de nuevo.';
+          _hint = e is StateError
+              ? e.message
+              : 'No se pudo guardar. Inténtalo de nuevo.';
         });
       }
       return;
     }
 
     navigator.pop();
+    if (_isIncome) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: AppColors.inkBorder,
+        content: Text(
+          'Ingreso de ${MoneyFormatter.format(amount)} registrado: tu cuota diaria subió.',
+        ),
+      ));
+      return;
+    }
     final zone = result.zone;
     if (zone != null) {
       messenger.showSnackBar(SnackBar(
@@ -202,9 +220,10 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final amount = _amount;
-    final preview = amount != null && amount > 0
-        ? context.watch<TrafficEngineProvider>().simulate(amount)
-        : null;
+    final engine = context.watch<TrafficEngineProvider>();
+    final hasAmount = amount != null && amount > 0;
+    final preview = hasAmount && !_isIncome ? engine.simulate(amount!) : null;
+    final summary = engine.summary;
     final zone = context.select<ExpensesProvider, LeakZone?>((p) => p.currentZone);
 
     return SafeArea(
@@ -216,9 +235,33 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Registrar gasto', style: AppTextStyles.title),
+              Text(
+                _isIncome ? 'Registrar ingreso' : 'Registrar gasto',
+                style: AppTextStyles.title,
+              ),
               const SizedBox(height: 12),
-              if (zone != null) ...[
+              // A5: el mismo formulario sirve para gastos (−) e ingresos (+).
+              Row(
+                children: [
+                  NeoChip(
+                    label: 'Gasto',
+                    icon: Icons.remove_rounded,
+                    selected: !_isIncome,
+                    selectedColor: AppColors.statusRedBg,
+                    onTap: () => setState(() => _kind = ExpenseKind.expense),
+                  ),
+                  const SizedBox(width: 8),
+                  NeoChip(
+                    label: 'Ingreso',
+                    icon: Icons.add_rounded,
+                    selected: _isIncome,
+                    selectedColor: AppColors.statusGreenAccent,
+                    onTap: () => setState(() => _kind = ExpenseKind.income),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (zone != null && !_isIncome) ...[
                 LeakZoneBanner(zone: zone),
                 const SizedBox(height: 12),
               ],
@@ -234,15 +277,18 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       onPressed: _scanning ? null : _toggleVoice,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: NeoButton(
-                      label: _scanning ? 'Leyendo…' : 'Recibo',
-                      icon: Icons.document_scanner_rounded,
-                      backgroundColor: AppColors.statusYellowBg,
-                      onPressed: _scanning || _listening ? null : _scanReceipt,
+                  // Los recibos son siempre gastos.
+                  if (!_isIncome) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: NeoButton(
+                        label: _scanning ? 'Leyendo…' : 'Recibo',
+                        icon: Icons.document_scanner_rounded,
+                        backgroundColor: AppColors.statusYellowBg,
+                        onPressed: _scanning || _listening ? null : _scanReceipt,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               if (_hint != null) ...[
@@ -262,15 +308,19 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               NeoTextField(
                 controller: _descCtrl,
                 label: 'Descripción (opcional)',
-                hint: 'Almuerzo, bus, copias…',
+                hint: _isIncome
+                    ? 'Mesada, pago de clases, venta…'
+                    : 'Almuerzo, bus, copias…',
               ),
               // Si el gasto parece un compromiso fijo, avisar que ya se apartó.
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _descCtrl,
                 builder: (context, value, _) {
-                  final match = context
-                      .read<TrafficEngineProvider>()
-                      .commitmentMatching(value.text);
+                  final match = _isIncome
+                      ? null
+                      : context
+                          .read<TrafficEngineProvider>()
+                          .commitmentMatching(value.text);
                   return AnimatedSize(
                     duration: NeoMotion.of(context, NeoMotion.medium),
                     curve: Curves.easeOutCubic,
@@ -283,48 +333,63 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   );
                 },
               ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final c in ExpenseCategory.values)
-                    NeoChip(
-                      label: c.label,
-                      icon: c.icon,
-                      selected: _category == c,
-                      onTap: () => setState(() => _category = c),
+              // Categorías y ubicación solo aplican a gastos.
+              if (!_isIncome) ...[
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in ExpenseCategory.values)
+                      NeoChip(
+                        label: c.label,
+                        icon: c.icon,
+                        selected: _category == c,
+                        onTap: () => setState(() => _category = c),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      _point != null ? Icons.place_rounded : Icons.location_off_rounded,
+                      size: 16,
+                      color: AppColors.textMuted,
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    _point != null ? Icons.place_rounded : Icons.location_off_rounded,
-                    size: 16,
-                    color: AppColors.textMuted,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _locating
-                        ? 'Obteniendo ubicación…'
-                        : _point != null
-                            ? 'Se guardará con tu ubicación'
-                            : 'Sin ubicación (no afecta el registro)',
-                    style: AppTextStyles.label,
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _locating
+                          ? 'Obteniendo ubicación…'
+                          : _point != null
+                              ? 'Se guardará con tu ubicación'
+                              : 'Sin ubicación (no afecta el registro)',
+                      style: AppTextStyles.label,
+                    ),
+                  ],
+                ),
+              ],
               if (preview != null) ...[
                 const SizedBox(height: 16),
                 ImpactPreviewCard(result: preview),
+              ],
+              if (_isIncome && hasAmount && summary != null) ...[
+                const SizedBox(height: 16),
+                _IncomePreview(
+                  amount: amount!,
+                  plannedDaily: summary.plannedDaily,
+                  daysLeft: summary.daysLeft,
+                ),
               ],
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
                 child: NeoButton(
-                  label: _saving ? 'Guardando…' : 'Guardar gasto',
+                  label: _saving
+                      ? 'Guardando…'
+                      : _isIncome
+                          ? 'Guardar ingreso'
+                          : 'Guardar gasto',
                   icon: Icons.check_rounded,
                   onPressed: _saving ? null : _save,
                 ),
@@ -336,6 +401,50 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     );
   }
 }
+
+/// Cómo cambia la cuota diaria con el ingreso que se está escribiendo (A5).
+class _IncomePreview extends StatelessWidget {
+  final double amount;
+  final double plannedDaily;
+  final int daysLeft;
+
+  const _IncomePreview({
+    required this.amount,
+    required this.plannedDaily,
+    required this.daysLeft,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final days = daysLeft < 1 ? 1 : daysLeft;
+    final newDaily = plannedDaily + amount / days;
+    return NeoCard(
+      backgroundColor: AppColors.statusGreenBg,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            days == 1
+                ? 'Se suma a lo que puedes gastar hoy.'
+                : 'Se reparte entre hoy y los $days días que quedan.',
+            style: AppTextStyles.label.copyWith(color: AppColors.inkBorder),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Tu cuota diaria sube de ${MoneyFormatter.format(plannedDaily)} '
+            'a ${MoneyFormatter.format(newDaily)}.',
+            style: AppTextStyles.body.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Aviso: este gasto ya está apartado como compromiso fijo del ciclo.
 class _ReservedNotice extends StatelessWidget {
   final Commitment commitment;
