@@ -1,0 +1,70 @@
+<svg width="1024" height="1024" viewBox="16 56 480 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+  
+  <g transform="translate(14, 14)">
+    <path d="M132 146C156 164 176 184 192 192C228 184 284 184 320 192C336 184 356 164 380 146C396 176 404 220 398 258C408 286 404 324 378 346C358 364 334 374 316 378C314 416 286 438 256 438C226 438 198 416 196 378C178 374 154 364 134 346C108 324 104 286 114 258C108 220 116 176 132 146Z" fill="#18181B" />
+  </g>
+
+  
+  <g id="babero_y_collar">
+    
+    <path d="M188 344C188 402 218 434 256 434C294 434 324 402 324 344H188Z" fill="#10B981" stroke="#18181B" stroke-width="11" stroke-linejoin="round" />
+    
+    <path d="M174 330C202 348 310 348 338 330L332 352C302 370 210 370 180 352L174 330Z" fill="#E13B3B" stroke="#18181B" stroke-width="10" stroke-linejoin="round" />
+    
+    <circle cx="256" cy="356" r="7" fill="#FBBF24" stroke="#18181B" stroke-width="7" />
+    <circle cx="256" cy="382" r="24" fill="#FBBF24" stroke="#18181B" stroke-width="10" />
+    <path d="M232 380H280" stroke="#18181B" stroke-width="7" />
+    <circle cx="256" cy="390" r="5.5" fill="#18181B" />
+    <path d="M256 393V404" stroke="#18181B" stroke-width="7" stroke-linecap="round" />
+    
+    <path d="M242 369C245 366 250 364 254 364" stroke="#FEF9C3" stroke-width="4.5" stroke-linecap="round" />
+  </g>
+
+  
+  <g id="cabeza_mochi">
+    
+    <path d="M132 146C156 164 176 184 192 192C228 184 284 184 320 192C336 184 356 164 380 146C396 176 404 220 398 258C408 286 404 324 378 346C344 374 168 374 134 346C108 324 104 286 114 258C108 220 116 176 132 146Z" fill="#FFFFFF" stroke="#18181B" stroke-width="11" stroke-linejoin="round" />
+
+    
+    <path d="M133 149C155 165 174 182 190 192C176 226 144 246 114 252C110 218 118 178 133 149Z" fill="#262A42" />
+
+    
+    <path d="M139 170C153 181 164 193 170 204L153 209L161 218L141 224L131 234C129 210 132 186 139 170Z" fill="#F9A8A8" stroke="#18181B" stroke-width="7.5" stroke-linejoin="round" />
+
+    
+    <path d="M373 170C359 181 348 193 342 204L359 209L351 218L371 224L381 234C383 210 380 186 373 170Z" fill="#F9A8A8" stroke="#18181B" stroke-width="7.5" stroke-linejoin="round" />
+
+    
+    <path d="M233 188C233 201 235 212 240 212C245 212 247 201 247 188Z" fill="#F29938" />
+    <path d="M250 186C250 203 252 216 257 216C262 216 264 203 264 186Z" fill="#F29938" />
+    <path d="M268 188C268 200 270 210 275 210C280 210 282 200 282 188Z" fill="#F29938" />
+
+    
+    <path d="M204 228L210 238M215 232L218 240" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" />
+    <path d="M308 228L302 238M297 232L294 240" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" />
+
+    
+    <ellipse cx="206" cy="264" rx="10.5" ry="12" fill="#18181B" />
+    <ellipse cx="306" cy="264" rx="10.5" ry="12" fill="#18181B" />
+
+    
+    <ellipse cx="170" cy="288" rx="24" ry="19" fill="#F9A8A8" />
+    <ellipse cx="342" cy="288" rx="24" ry="19" fill="#F9A8A8" />
+
+    
+    <path d="M246 280C246 276 266 276 266 280C266 285 260 290 256 290C252 290 246 285 246 280Z" fill="#F9A8A8" stroke="#18181B" stroke-width="6.5" stroke-linejoin="round" />
+    <path d="M256 290V300M227 302C233 313 249 313 256 300C263 313 279 313 285 302" stroke="#18181B" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+
+    
+    <g stroke="#18181B" stroke-width="6.5" stroke-linecap="round">
+      <path d="M148 276L96 270" />
+      <path d="M148 288L92 290" />
+      <path d="M151 300L98 311" />
+
+      <path d="M364 276L416 270" />
+      <path d="M364 288L420 290" />
+      <path d="M361 300L414 311" />
+    </g>
+  </g>
+</svg>

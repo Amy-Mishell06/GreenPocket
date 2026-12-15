@@ -2,4 +2,6 @@
 <resources>
     <!-- Mismo fondo crema del splash de Flutter (AppColors.backgroundCanvas). -->
     <color name="splash_canvas">#FAF9F6</color>
+    <!-- Fondo del ícono adaptativo (AppColors.statusGreenBg). -->
+    <color name="ic_launcher_background">#A7F3D0</color>
 </resources>

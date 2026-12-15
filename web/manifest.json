@@ -1,11 +1,11 @@
 {
-    "name": "green_pocket",
-    "short_name": "green_pocket",
+    "name": "GreenPocket",
+    "short_name": "GreenPocket",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FAF9F6",
+    "theme_color": "#10B981",
+    "description": "Presupuesto diario con semáforo y Mochi.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

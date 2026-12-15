@@ -11,7 +11,7 @@
     <!-- GreenPocket: vibración al cruzar umbrales en el What-if -->
     <uses-permission android:name="android.permission.VIBRATE"/>
     <application
-        android:label="green_pocket"
+        android:label="GreenPocket"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
