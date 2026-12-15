@@ -15,6 +15,10 @@ void main() {
       }
     });
 
+    test('Independiente también puede elegir un mes', () {
+      expect(UserProfile.freelance.cycleDays, contains(30));
+    });
+
     test('plan recomendado por perfil', () {
       expect(UserProfile.student.defaultMode, CompensationMode.soft);
       expect(UserProfile.professional.defaultMode, CompensationMode.weekend);

@@ -10,7 +10,7 @@ de Registro*, ajustada al motor que ya existe.
 |---|---|---|---|
 | Universitario | 7 · **15** días | $45 · $75 · $100 | Suave |
 | Profesional | 15 · **30** días | $200 · $350 · $500 | Fin de semana |
-| Independiente | 10 · **14** días | Monto libre (ingresos variables) | Express |
+| Independiente | 10 · **14** · 30 días | Monto libre (ingresos variables) | Express |
 
 En negrita, la duración que se preselecciona. Todo es una sugerencia: el usuario puede
 cambiar monto, duración y plan antes de empezar. El perfil se guarda en cada ciclo

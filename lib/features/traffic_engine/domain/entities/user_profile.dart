@@ -27,7 +27,8 @@ enum UserProfile {
   freelance(
     label: 'Independiente',
     subtitle: 'Ingresos variables por proyecto o semana',
-    cycleDays: [10, 14],
+    // 30 = mensual, para quien cobra un sueldo fijo al mes.
+    cycleDays: [10, 14, 30],
     defaultDays: 14,
     suggestedBudgets: [],
     defaultMode: CompensationMode.express,
