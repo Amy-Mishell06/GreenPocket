@@ -137,7 +137,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     NeoPillTab(
       icon: Icons.donut_large_outlined,
       selectedIcon: Icons.donut_large_rounded,
-      label: 'Mi ciclo',
+      label: 'Presupuesto',
     ),
   ];
 
@@ -178,7 +178,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               bottom: 0,
               child: SafeArea(
                 top: false,
-                minimum: const EdgeInsets.only(bottom: 16),
+                minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Center(
                   child: NeoPillTabBar(
                     tabs: _tabs,
@@ -330,9 +330,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: 4),
             Text(
               expenses.isEmpty
-                  ? 'Aún no hay gastos en este ciclo.'
+                  ? 'Aún no hay gastos en este presupuesto.'
                   : '${expenses.length} ${expenses.length == 1 ? 'gasto' : 'gastos'} '
-                        'en este ciclo · desliza uno para borrarlo',
+                      'en este presupuesto · desliza uno para borrarlo',
               style: AppTextStyles.label,
             ),
             const SizedBox(height: 12),
@@ -410,7 +410,8 @@ class _TabPage extends StatelessWidget {
   }
 }
 
-/// Menú de cuenta: muestra el correo y permite cerrar sesión.
+/// Cuenta: sin sesión, botón "Iniciar sesión"; con sesión, menú con el
+/// correo y "Cerrar sesión".
 class _AccountMenu extends StatelessWidget {
   const _AccountMenu();
 
@@ -426,7 +427,7 @@ class _AccountMenu extends StatelessWidget {
         ),
         title: Text('¿Cerrar sesión?', style: AppTextStyles.title),
         content: Text(
-          'Tus ciclos y gastos se quedan guardados en este teléfono.',
+          'Tus presupuestos y gastos se quedan guardados en este teléfono.',
           style: AppTextStyles.body,
         ),
         actions: [
@@ -455,63 +456,45 @@ class _AccountMenu extends StatelessWidget {
       (a) => (a.isSignedIn, a.user?.email),
     );
 
+    // Sin sesión: botón directo al login (la pantalla ya explica que es
+    // opcional y que sirve para respaldar en la nube).
+    if (!signedIn) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: Center(
+          child: NeoChip(
+            label: 'Iniciar sesión',
+            icon: Icons.person_outline_rounded,
+            selected: false,
+            onTap: () => Navigator.of(context).push(LoginScreen.route()),
+          ),
+        ),
+      );
+    }
+
     return PopupMenuButton<void>(
-      tooltip: signedIn ? 'Cuenta' : 'Respaldar en la nube',
-      // Sin sesión se nota que los datos aún no están respaldados.
-      icon: Icon(
-        signedIn ? Icons.account_circle_rounded : Icons.cloud_off_rounded,
-      ),
+      tooltip: 'Cuenta',
+      icon: const Icon(Icons.account_circle_rounded),
       color: AppColors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: AppColors.inkBorder, width: 2),
       ),
       itemBuilder: (_) => [
-        if (!signedIn) ...[
-          PopupMenuItem<void>(
-            enabled: false,
-            child: Text(
-              'Tus datos solo están en este teléfono.',
-              style: AppTextStyles.label,
-            ),
+        PopupMenuItem<void>(
+          enabled: false,
+          child: Text(email ?? 'Tu cuenta', style: AppTextStyles.label),
+        ),
+        PopupMenuItem<void>(
+          onTap: () => _confirmSignOut(context),
+          child: Row(
+            children: [
+              const Icon(Icons.logout_rounded, color: AppColors.inkBorder, size: 20),
+              const SizedBox(width: 10),
+              Text('Cerrar sesión', style: AppTextStyles.body),
+            ],
           ),
-          PopupMenuItem<void>(
-            onTap: () => Navigator.of(context).push(LoginScreen.route()),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.cloud_upload_rounded,
-                  color: AppColors.inkBorder,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'Crear cuenta o iniciar sesión',
-                  style: AppTextStyles.body,
-                ),
-              ],
-            ),
-          ),
-        ] else ...[
-          PopupMenuItem<void>(
-            enabled: false,
-            child: Text(email ?? 'Tu cuenta', style: AppTextStyles.label),
-          ),
-          PopupMenuItem<void>(
-            onTap: () => _confirmSignOut(context),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.logout_rounded,
-                  color: AppColors.inkBorder,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Text('Cerrar sesión', style: AppTextStyles.body),
-              ],
-            ),
-          ),
-        ],
+        ),
       ],
     );
   }
