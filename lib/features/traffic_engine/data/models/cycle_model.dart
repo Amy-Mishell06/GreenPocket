@@ -5,6 +5,7 @@ import '../../../../core/utils/money_formatter.dart';
 import '../../domain/entities/budget_cycle.dart';
 import '../../domain/entities/commitment.dart';
 import '../../domain/entities/compensation_mode.dart';
+import '../../domain/entities/leftover_mode.dart';
 import '../../domain/entities/user_profile.dart';
 
 /// Mapeo entre la fila de Drift y la entidad de dominio (ADR-002).
@@ -17,6 +18,7 @@ extension CycleRowMapper on CycleRow {
         mode: CompensationMode.fromKey(compensationMode),
         profile: UserProfile.fromKey(profile),
         reserved: MoneyFormatter.fromCents(reservedCents),
+        leftover: LeftoverMode.fromKey(leftoverMode),
       );
 }
 
@@ -31,6 +33,7 @@ extension BudgetCycleMapper on BudgetCycle {
       compensationMode: Value(mode.name),
       profile: Value(profile?.name),
       reservedCents: Value(MoneyFormatter.toCents(reserved)),
+      leftoverMode: Value(leftover.name),
       isActive: const Value(true),
       createdAt: Value(now),
       updatedAt: Value(now),

@@ -11,7 +11,7 @@ part 'app_database.g.dart';
 /// Base de datos local: única fuente de verdad de la app (ADR-001).
 ///
 /// El archivo `app_database.g.dart` se genera con:
-///   dart run build_runner build --delete-conflicting-outputs
+///   dart run build_runner build
 @DriftDatabase(
   tables: [BudgetCycles, Expenses, LeakZones, CycleCommitments],
   daos: [CyclesDao, ExpensesDao, LeakZonesDao],
@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'greenpocket'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -42,6 +42,10 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(budgetCycles, budgetCycles.ownerId);
         await m.addColumn(expenses, expenses.ownerId);
         await m.addColumn(leakZones, leakZones.ownerId);
+      }
+      // v6: destino del sobrante de cada día (A6).
+      if (from < 6) {
+        await m.addColumn(budgetCycles, budgetCycles.leftoverMode);
       }
     },
     beforeOpen: (details) async {

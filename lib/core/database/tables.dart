@@ -56,6 +56,11 @@ class BudgetCycles extends Table with SyncColumns {
   /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
   TextColumn get ownerId => text().nullable()();
 
+  /// savings | nextDays (v6, A6, ver LeftoverMode): destino de lo que
+  /// sobra cada día. Los ciclos anteriores quedan en savings.
+  TextColumn get leftoverMode =>
+      text().withDefault(const Constant('savings'))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -162,6 +162,18 @@ class $BudgetCyclesTable extends BudgetCycles
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _leftoverModeMeta = const VerificationMeta(
+    'leftoverMode',
+  );
+  @override
+  late final GeneratedColumn<String> leftoverMode = GeneratedColumn<String>(
+    'leftover_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('savings'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -177,6 +189,7 @@ class $BudgetCyclesTable extends BudgetCycles
     reservedCents,
     isActive,
     ownerId,
+    leftoverMode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -282,6 +295,15 @@ class $BudgetCyclesTable extends BudgetCycles
         ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
       );
     }
+    if (data.containsKey('leftover_mode')) {
+      context.handle(
+        _leftoverModeMeta,
+        leftoverMode.isAcceptableOrUnknown(
+          data['leftover_mode']!,
+          _leftoverModeMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -343,6 +365,10 @@ class $BudgetCyclesTable extends BudgetCycles
         DriftSqlType.string,
         data['${effectivePrefix}owner_id'],
       ),
+      leftoverMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}leftover_mode'],
+      )!,
     );
   }
 
@@ -380,6 +406,10 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
 
   /// Cuenta dueña de la fila (v5, A8). Null = datos sin cuenta (invitado).
   final String? ownerId;
+
+  /// savings | nextDays (v6, A6, ver LeftoverMode): destino de lo que
+  /// sobra cada día. Los ciclos anteriores quedan en savings.
+  final String leftoverMode;
   const CycleRow({
     required this.createdAt,
     required this.updatedAt,
@@ -394,6 +424,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     required this.reservedCents,
     required this.isActive,
     this.ownerId,
+    required this.leftoverMode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -417,6 +448,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     if (!nullToAbsent || ownerId != null) {
       map['owner_id'] = Variable<String>(ownerId);
     }
+    map['leftover_mode'] = Variable<String>(leftoverMode);
     return map;
   }
 
@@ -441,6 +473,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       ownerId: ownerId == null && nullToAbsent
           ? const Value.absent()
           : Value(ownerId),
+      leftoverMode: Value(leftoverMode),
     );
   }
 
@@ -463,6 +496,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       reservedCents: serializer.fromJson<int>(json['reservedCents']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       ownerId: serializer.fromJson<String?>(json['ownerId']),
+      leftoverMode: serializer.fromJson<String>(json['leftoverMode']),
     );
   }
   @override
@@ -482,6 +516,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
       'reservedCents': serializer.toJson<int>(reservedCents),
       'isActive': serializer.toJson<bool>(isActive),
       'ownerId': serializer.toJson<String?>(ownerId),
+      'leftoverMode': serializer.toJson<String>(leftoverMode),
     };
   }
 
@@ -499,6 +534,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     int? reservedCents,
     bool? isActive,
     Value<String?> ownerId = const Value.absent(),
+    String? leftoverMode,
   }) => CycleRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -513,6 +549,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     reservedCents: reservedCents ?? this.reservedCents,
     isActive: isActive ?? this.isActive,
     ownerId: ownerId.present ? ownerId.value : this.ownerId,
+    leftoverMode: leftoverMode ?? this.leftoverMode,
   );
   CycleRow copyWithCompanion(BudgetCyclesCompanion data) {
     return CycleRow(
@@ -535,6 +572,9 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           : this.reservedCents,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      leftoverMode: data.leftoverMode.present
+          ? data.leftoverMode.value
+          : this.leftoverMode,
     );
   }
 
@@ -553,7 +593,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           ..write('profile: $profile, ')
           ..write('reservedCents: $reservedCents, ')
           ..write('isActive: $isActive, ')
-          ..write('ownerId: $ownerId')
+          ..write('ownerId: $ownerId, ')
+          ..write('leftoverMode: $leftoverMode')
           ..write(')'))
         .toString();
   }
@@ -573,6 +614,7 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
     reservedCents,
     isActive,
     ownerId,
+    leftoverMode,
   );
   @override
   bool operator ==(Object other) =>
@@ -590,7 +632,8 @@ class CycleRow extends DataClass implements Insertable<CycleRow> {
           other.profile == this.profile &&
           other.reservedCents == this.reservedCents &&
           other.isActive == this.isActive &&
-          other.ownerId == this.ownerId);
+          other.ownerId == this.ownerId &&
+          other.leftoverMode == this.leftoverMode);
 }
 
 class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
@@ -607,6 +650,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
   final Value<int> reservedCents;
   final Value<bool> isActive;
   final Value<String?> ownerId;
+  final Value<String> leftoverMode;
   final Value<int> rowid;
   const BudgetCyclesCompanion({
     this.createdAt = const Value.absent(),
@@ -622,6 +666,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     this.reservedCents = const Value.absent(),
     this.isActive = const Value.absent(),
     this.ownerId = const Value.absent(),
+    this.leftoverMode = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BudgetCyclesCompanion.insert({
@@ -638,6 +683,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     this.reservedCents = const Value.absent(),
     this.isActive = const Value.absent(),
     this.ownerId = const Value.absent(),
+    this.leftoverMode = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        budgetCents = Value(budgetCents),
@@ -657,6 +703,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Expression<int>? reservedCents,
     Expression<bool>? isActive,
     Expression<String>? ownerId,
+    Expression<String>? leftoverMode,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -673,6 +720,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       if (reservedCents != null) 'reserved_cents': reservedCents,
       if (isActive != null) 'is_active': isActive,
       if (ownerId != null) 'owner_id': ownerId,
+      if (leftoverMode != null) 'leftover_mode': leftoverMode,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -691,6 +739,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     Value<int>? reservedCents,
     Value<bool>? isActive,
     Value<String?>? ownerId,
+    Value<String>? leftoverMode,
     Value<int>? rowid,
   }) {
     return BudgetCyclesCompanion(
@@ -707,6 +756,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
       reservedCents: reservedCents ?? this.reservedCents,
       isActive: isActive ?? this.isActive,
       ownerId: ownerId ?? this.ownerId,
+      leftoverMode: leftoverMode ?? this.leftoverMode,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -753,6 +803,9 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
     if (ownerId.present) {
       map['owner_id'] = Variable<String>(ownerId.value);
     }
+    if (leftoverMode.present) {
+      map['leftover_mode'] = Variable<String>(leftoverMode.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -775,6 +828,7 @@ class BudgetCyclesCompanion extends UpdateCompanion<CycleRow> {
           ..write('reservedCents: $reservedCents, ')
           ..write('isActive: $isActive, ')
           ..write('ownerId: $ownerId, ')
+          ..write('leftoverMode: $leftoverMode, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3016,6 +3070,7 @@ typedef $$BudgetCyclesTableCreateCompanionBuilder =
       Value<int> reservedCents,
       Value<bool> isActive,
       Value<String?> ownerId,
+      Value<String> leftoverMode,
       Value<int> rowid,
     });
 typedef $$BudgetCyclesTableUpdateCompanionBuilder =
@@ -3033,6 +3088,7 @@ typedef $$BudgetCyclesTableUpdateCompanionBuilder =
       Value<int> reservedCents,
       Value<bool> isActive,
       Value<String?> ownerId,
+      Value<String> leftoverMode,
       Value<int> rowid,
     });
 
@@ -3150,6 +3206,11 @@ class $$BudgetCyclesTableFilterComposer
 
   ColumnFilters<String> get ownerId => $composableBuilder(
     column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get leftoverMode => $composableBuilder(
+    column: $table.leftoverMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3277,6 +3338,11 @@ class $$BudgetCyclesTableOrderingComposer
     column: $table.ownerId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get leftoverMode => $composableBuilder(
+    column: $table.leftoverMode,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BudgetCyclesTableAnnotationComposer
@@ -3332,6 +3398,11 @@ class $$BudgetCyclesTableAnnotationComposer
 
   GeneratedColumn<String> get ownerId =>
       $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get leftoverMode => $composableBuilder(
+    column: $table.leftoverMode,
+    builder: (column) => column,
+  );
 
   Expression<T> expensesRefs<T extends Object>(
     Expression<T> Function($$ExpensesTableAnnotationComposer a) f,
@@ -3425,6 +3496,7 @@ class $$BudgetCyclesTableTableManager
                 Value<int> reservedCents = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> ownerId = const Value.absent(),
+                Value<String> leftoverMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion(
                 createdAt: createdAt,
@@ -3440,6 +3512,7 @@ class $$BudgetCyclesTableTableManager
                 reservedCents: reservedCents,
                 isActive: isActive,
                 ownerId: ownerId,
+                leftoverMode: leftoverMode,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3457,6 +3530,7 @@ class $$BudgetCyclesTableTableManager
                 Value<int> reservedCents = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> ownerId = const Value.absent(),
+                Value<String> leftoverMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BudgetCyclesCompanion.insert(
                 createdAt: createdAt,
@@ -3472,6 +3546,7 @@ class $$BudgetCyclesTableTableManager
                 reservedCents: reservedCents,
                 isActive: isActive,
                 ownerId: ownerId,
+                leftoverMode: leftoverMode,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
