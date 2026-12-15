@@ -20,6 +20,10 @@ class BudgetCycle {
   /// Destino de lo que sobra cada día (A6): Ahorro Base o días que quedan.
   final LeftoverMode leftover;
 
+  /// Meta de ahorro del ciclo (A7). Se aparta al inicio, como un compromiso
+  /// fijo: no se puede gastar y baja la cuota diaria.
+  final double savingsGoal;
+
   const BudgetCycle({
     required this.id,
     required this.budget,
@@ -29,6 +33,7 @@ class BudgetCycle {
     this.profile,
     this.reserved = 0,
     this.leftover = LeftoverMode.savings,
+    this.savingsGoal = 0,
   });
 
   BudgetCycle copyWith({CompensationMode? mode}) => BudgetCycle(
@@ -40,16 +45,24 @@ class BudgetCycle {
         profile: profile,
         reserved: reserved,
         leftover: leftover,
+        savingsGoal: savingsGoal,
       );
 
   /// Días totales del ciclo (inicio y fin incluidos).
   int get totalDays => _daysBetween(startDate, endDate) + 1;
 
-  /// Lo que se puede gastar en el ciclo: presupuesto menos lo apartado.
-  double get spendable => budget - reserved > 0 ? budget - reserved : 0;
+  /// Lo que se puede gastar en el ciclo: presupuesto menos lo apartado
+  /// (compromisos fijos y meta de ahorro).
+  double get spendable {
+    final free = budget - reserved - savingsGoal;
+    return free > 0 ? free : 0;
+  }
+
+  /// Cuánto apartar cada día para llegar a la meta de ahorro (A7).
+  double get savingsGoalPerDay => savingsGoal / totalDays;
 
   /// Presupuesto planificado por día si se gastara parejo (docs/05_PERFILES.md):
-  /// (presupuesto − compromisos) / días del ciclo.
+  /// (presupuesto − compromisos − meta de ahorro) / días del ciclo.
   double get plannedDaily => spendable / totalDays;
 
   /// Días completos que ya pasaron antes de [today] (0 el primer día).
