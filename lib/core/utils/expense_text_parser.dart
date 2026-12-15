@@ -3,6 +3,10 @@ import '../constants/expense_categories.dart';
 /// Resultado de interpretar una frase como "Gasté 4 dólares con 50 en almuerzo".
 class ParsedExpense {
   final double? amount;
+
+  /// Otra lectura posible del monto. El dictado escribe "dos cincuenta" como
+  /// "250": se propone $2.50 en [amount] y $250 aquí, para que el usuario elija.
+  final double? alternativeAmount;
   final ExpenseCategory category;
   final String description;
 
@@ -10,6 +14,7 @@ class ParsedExpense {
     required this.amount,
     required this.category,
     required this.description,
+    this.alternativeAmount,
   });
 
   bool get hasAmount => amount != null && amount! > 0;
@@ -24,6 +29,7 @@ class ParsedExpense {
 /// - "taxi 3 dólares"                       → 3.00, Transporte
 /// - "copias cincuenta centavos"            → 0.50, Estudios
 /// - "almuerzo tres con veinticinco"        → 3.25, Comida
+/// - "pasaje dos cincuenta" / "2:50"        → 2.50 (jerga ecuatoriana)
 class ExpenseTextParser {
   const ExpenseTextParser();
 
@@ -31,6 +37,12 @@ class ExpenseTextParser {
 
   static final _conPattern = RegExp(
     r'(\d+)\s*' + _currencyWords + r'?\s*(?:con|y)\s*(\d{1,2})\b(?:\s*centavos?)?',
+  );
+  /// Jerga ecuatoriana: "dos cincuenta" = $2.50, "tres dólares veinticinco"
+  /// = $3.25. Dos números seguidos, el segundo de 10 a 99, son dólares y
+  /// centavos (nadie dice "dos cincuenta" para pagar $50).
+  static final _slangPattern = RegExp(
+    r'(?<![\d.,])\b(\d{1,3})\s+(?:' + _currencyWords + r'\s+)?([1-9]\d)\b(?![.,]\d)',
   );
   static final _centsOnlyPattern = RegExp(r'\b(\d{1,2})\s*centavos?\b');
   static final _currencyBefore = RegExp(r'\$\s*(\d+(?:[.,]\d{1,2})?)');
@@ -45,15 +57,35 @@ class ExpenseTextParser {
     'usd', 'centavos', 'centavo', 'me', 'costo', 'hoy', 'fue',
   };
 
-  ParsedExpense parse(String input) {
-    final text = _wordsToDigits(_normalize(input));
+  /// Un número de 3 cifras escrito por el dictado, sin moneda ni decimales:
+  /// "250" pudo ser "doscientos cincuenta" o "dos cincuenta" ($2.50).
+  static final _ambiguousPattern = RegExp(
+    r'(?<![\d.,$]\s?)\b([1-9]\d{2})\b(?![.,]\d)(?!\s*(?:dolares|dolar|usd|centavos?)\b)',
+  );
 
-    final amount = _extractAmount(text);
+  ParsedExpense parse(String input) {
+    final normalized = _normalize(input);
+    final text = _wordsToDigits(normalized);
+
+    var amount = _extractAmount(text);
+    double? alternative;
+    // Solo si el número ya venía en cifras (dicho en palabras no es ambiguo)
+    // y es el monto elegido. "300" no es ambiguo: nadie dice "tres cero cero".
+    final ambiguous = _ambiguousPattern.firstMatch(normalized);
+    if (ambiguous != null) {
+      final n = int.parse(ambiguous.group(1)!);
+      if (amount == n && n % 100 >= 10) {
+        alternative = n.toDouble();
+        amount = _round(n / 100);
+      }
+    }
+
     final category = _detectCategory(text);
     final description = _buildDescription(text, category);
 
     return ParsedExpense(
       amount: amount,
+      alternativeAmount: alternative,
       category: category,
       description: description,
     );
@@ -66,6 +98,12 @@ class ExpenseTextParser {
     final con = _conPattern.firstMatch(text);
     if (con != null) {
       return _round(int.parse(con.group(1)!) + int.parse(con.group(2)!) / 100);
+    }
+
+    // 1b) "dos cincuenta" / "2 dólares 50" → 2.50 (antes que "50 dólares").
+    final slang = _slangPattern.firstMatch(text);
+    if (slang != null) {
+      return _round(int.parse(slang.group(1)!) + int.parse(slang.group(2)!) / 100);
     }
 
     // 2) "$3.50" o "3.50 dólares"
@@ -140,6 +178,8 @@ class ExpenseTextParser {
     }
     return buffer
         .toString()
+        // El dictado a veces escribe "dos cincuenta" como hora: "2:50".
+        .replaceAllMapped(RegExp(r'(\d):(\d{2})\b'), (m) => '${m[1]}.${m[2]}')
         .replaceAll(r'$', r' $ ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
@@ -152,7 +192,16 @@ class ExpenseTextParser {
     'diecisiete': 17, 'dieciocho': 18, 'diecinueve': 19, 'veinte': 20,
     'veintiuno': 21, 'veintidos': 22, 'veintitres': 23, 'veinticuatro': 24,
     'veinticinco': 25, 'veintiseis': 26, 'veintisiete': 27, 'veintiocho': 28,
-    'veintinueve': 29, 'cien': 100, 'ciento': 100,
+    'veintinueve': 29,
+  };
+
+  static const _hundreds = {
+    'cien': 100, 'ciento': 100, 'doscientos': 200, 'doscientas': 200,
+    'trescientos': 300, 'trescientas': 300, 'cuatrocientos': 400,
+    'cuatrocientas': 400, 'quinientos': 500, 'quinientas': 500,
+    'seiscientos': 600, 'seiscientas': 600, 'setecientos': 700,
+    'setecientas': 700, 'ochocientos': 800, 'ochocientas': 800,
+    'novecientos': 900, 'novecientas': 900,
   };
 
   static const _tens = {
@@ -161,7 +210,9 @@ class ExpenseTextParser {
   };
 
   /// Convierte números dichos con palabras ("tres con veinticinco",
-  /// "treinta y cinco") a dígitos para que las RegExp los encuentren.
+  /// "treinta y cinco", "ciento cincuenta") a dígitos para que las RegExp
+  /// los encuentren. Una centena se une con lo que sigue (150), pero dos
+  /// números sueltos quedan separados ("dos cincuenta" → "2 50").
   String _wordsToDigits(String text) {
     final tokens = text.split(' ');
     final out = <String>[];
@@ -177,23 +228,40 @@ class ExpenseTextParser {
         continue;
       }
 
-      if (_tens.containsKey(t)) {
-        var value = _tens[t]!;
-        // "treinta y cinco"
-        if (next == 'y' && i + 2 < tokens.length) {
-          final unit = _units[tokens[i + 2]];
-          if (unit != null && unit < 10) {
-            value += unit;
-            i += 2;
-          }
-        }
-        out.add('$value');
+      final hundred = _hundreds[t];
+      if (hundred != null) {
+        // "ciento cincuenta" / "doscientos treinta y cinco" / "cien"
+        final rest = t == 'cien' ? null : _belowHundred(tokens, i + 1);
+        out.add('${hundred + (rest?.value ?? 0)}');
+        i += rest?.length ?? 0;
         continue;
       }
 
-      final unit = _units[t];
-      out.add(unit != null ? '$unit' : t);
+      final small = _belowHundred(tokens, i);
+      if (small != null) {
+        out.add('${small.value}');
+        i += small.length - 1;
+        continue;
+      }
+      out.add(t);
     }
     return out.join(' ');
+  }
+
+  /// Número de 0 a 99 dicho en palabras desde [start] ("cinco",
+  /// "veinticinco", "treinta y cinco"); [length] = palabras que usa.
+  ({int value, int length})? _belowHundred(List<String> tokens, int start) {
+    if (start >= tokens.length) return null;
+    final t = tokens[start];
+    final unit = _units[t];
+    if (unit != null) return (value: unit, length: 1);
+
+    final tens = _tens[t];
+    if (tens == null) return null;
+    if (start + 2 < tokens.length && tokens[start + 1] == 'y') {
+      final u = _units[tokens[start + 2]];
+      if (u != null && u > 0 && u < 10) return (value: tens + u, length: 3);
+    }
+    return (value: tens, length: 1);
   }
 }

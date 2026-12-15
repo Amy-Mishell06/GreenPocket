@@ -61,6 +61,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   bool _saving = false;
   String? _hint;
 
+  /// Lecturas posibles de un monto dictado ambiguo ("250" → $2.50 o $250).
+  List<double>? _amountChoices;
+
   @override
   void initState() {
     super.initState();
@@ -120,6 +123,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         setState(() {
           _hint = '"$text"';
           if (parsed.hasAmount) _amountCtrl.text = parsed.amount!.toStringAsFixed(2);
+          final alternative = parsed.alternativeAmount;
+          _amountChoices =
+              alternative == null ? null : [parsed.amount!, alternative];
           _descCtrl.text = parsed.description;
           _category = parsed.category;
           _source = ExpenseSource.voice;
@@ -149,6 +155,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           _hint = 'No encontré el total. Escríbelo a mano.';
         } else {
           _amountCtrl.text = result.total!.toStringAsFixed(2);
+          _amountChoices = null; // el recibo manda sobre lo dictado
           if (_descCtrl.text.isEmpty) _descCtrl.text = 'Recibo';
           _source = ExpenseSource.ocr;
           _hint = 'Total detectado: ${MoneyFormatter.format(result.total!)}. Revísalo antes de guardar.';
@@ -304,6 +311,25 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 style: AppTextStyles.amount,
                 onChanged: (_) => setState(() {}),
               ),
+              if (_amountChoices case final choices?) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('¿Cuánto fue?', style: AppTextStyles.label),
+                    for (final choice in choices)
+                      NeoChip(
+                        label: MoneyFormatter.format(choice),
+                        selected: _amount == choice,
+                        onTap: () => setState(
+                          () => _amountCtrl.text = choice.toStringAsFixed(2),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               NeoTextField(
                 controller: _descCtrl,
