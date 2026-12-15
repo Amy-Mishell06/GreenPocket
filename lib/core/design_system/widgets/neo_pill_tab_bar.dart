@@ -40,18 +40,25 @@ class NeoPillTabBar extends StatelessWidget {
           BoxShadow(color: AppColors.inkBorder, offset: Offset(4, 4), blurRadius: 0),
         ],
       ),
+      // Las no elegidas son solo ícono; la elegida toma el espacio que sobre
+      // y recorta su nombre si no cabe, así la píldora nunca se desborda.
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < tabs.length; i++)
-            _PillItem(
-              tab: tabs[i],
-              selected: i == selectedIndex,
-              onTap: () {
-                if (i == selectedIndex) return;
-                HapticFeedback.selectionClick();
-                onSelected(i);
-              },
+            // flex 0 = tamaño fijo. Siempre se envuelve en Flexible para que
+            // el árbol no cambie al elegir otra y la animación no se corte.
+            Flexible(
+              flex: i == selectedIndex ? 1 : 0,
+              child: _PillItem(
+                tab: tabs[i],
+                selected: i == selectedIndex,
+                onTap: () {
+                  if (i == selectedIndex) return;
+                  HapticFeedback.selectionClick();
+                  onSelected(i);
+                },
+              ),
             ),
         ],
       ),
@@ -106,15 +113,23 @@ class _PillItem extends StatelessWidget {
                   size: 24,
                 ),
               ),
-              AnimatedSize(
-                duration: duration,
-                curve: Curves.easeOutCubic,
-                child: selected
-                    ? Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(tab.label, style: AppTextStyles.button.copyWith(fontSize: 14)),
-                      )
-                    : const SizedBox.shrink(),
+              Flexible(
+                child: AnimatedSize(
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  child: selected
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text(
+                            tab.label,
+                            style: AppTextStyles.button.copyWith(fontSize: 14),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
               ),
             ],
           ),

@@ -55,7 +55,7 @@ class _NeoButtonState extends State<NeoButton> {
             duration: const Duration(milliseconds: 90),
             curve: Curves.easeOut,
             transform: Matrix4.translationValues(shift, shift, 0),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               color: widget.backgroundColor,
               borderRadius: BorderRadius.circular(14),
@@ -79,11 +79,16 @@ class _NeoButtonState extends State<NeoButton> {
                   Icon(widget.icon, size: 20, color: AppColors.inkBorder),
                   const SizedBox(width: 8),
                 ],
+                // Si no cabe (dos botones en una fila en pantallas angostas),
+                // la letra se achica en vez de cortarse con "…".
                 Flexible(
-                  child: Text(
-                    widget.label,
-                    style: AppTextStyles.button,
-                    overflow: TextOverflow.ellipsis,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.label,
+                      style: AppTextStyles.button,
+                      maxLines: 1,
+                    ),
                   ),
                 ),
               ],
